@@ -504,7 +504,7 @@ function mkShow(o){
 // ================= MAIL / PRESS / DECISIONS =================
 function mail(from,title,body,urgent=false){G.mail.unshift({id:uid('m'),from,title,body,y:G.year,w:G.week,urgent,read:false});if(G.mail.length>120)G.mail.length=120}
 function press(src,h){G.press.unshift({src,h,y:G.year,w:G.week});if(G.press.length>80)G.press.length=80}
-const MAJOR_EVT=['capital','backdoor','spinoff','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
+const MAJOR_EVT=['depart','capital','backdoor','spinoff','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
 function decide(key,ctx={}){
  const e=EVT[key];if(!e)return;
  const d=e.make(ctx);if(!d)return;
@@ -962,6 +962,8 @@ function tickTalent(res){
   t.tenure++;
   if(t.contract>0)t.contract--;
   const s=t.showId&&S(t.showId);
+  if(s&&t.onShowId!==s.id){t.onShowT=t.onShowId===undefined?Math.max(s.createdT??G.t,G.t-(t.tenure||0)):G.t;t.onShowId=s.id}
+  if(!s&&t.onShowId){t.onShowId=null}
   let target=0.7;
   if(s&&s.last&&s.last.t===G.t){target+=((s.last.rel||0)-0.18)*1.2;if(s.notes.length&&t.kind==='writer')target-=0.06*s.notes.length}
   if(t.deal==='holding')target-=0.05+(G.t-(t.signT||0))/600;
@@ -979,6 +981,7 @@ function tickTalent(res){
 }
 
 // ================= SHOWS =================
+function archiveSeason(s){if(!s.ss?.n)return;(s.past||(s.past=[])).push({season:s.season,y:G.year,r:s.ss.r/s.ss.n,d:s.ss.d/s.ss.n,profit:s.ss.profit,n:s.ss.n,cast:(s.kind==='talk'||s.kind==='news'?s.hosts:s.cast).length});if(s.past.length>40)s.past.shift()}
 function tickShows(res){
  const cells=airedCells();
  for(const s of G.shows){
@@ -1046,6 +1049,7 @@ function tickCalendar(res){
  if(w===37)emmys();
  if(w===38){
   refreshRivals();
+  for(const s of G.shows)if((s.kind==='talk'||s.kind==='news')&&s.status!=='cancelled'&&s.status!=='done'&&s.ss.n){archiveSeason(s);s.season++;s.ss={r:0,d:0,n:0,profit:0};s.succAsked=0}
   if(G.makegood>1){const owed=G.makegood*(G.last?.fin.D||1)*AD_BASE*adInf()*0.6;G.cash-=owed;mail('Ad sales',`Unpaid make-goods settled: ${fm(owed)}`,'We ran out of inventory to make good on last season\'s guarantees, so advertisers got cash back.');G.makegood=0}
   G.scatter=rnd(0.85,1.25);
   press('Broadcast Ledger',`Fall season ${G.year} premieres; ${G.rivals.map(r=>r.ab).join(', ')} unveil new lineups`);
@@ -1146,6 +1150,7 @@ function tickRandom(res){
  const onAir=G.shows.filter(s=>s.status==='air');
  for(const s of onAir){
   const cast=s.cast.map(T).filter(Boolean);
+  for(const t of [...cast,...s.hosts.map(T).filter(Boolean)]){const yrs=(G.t-(t.onShowT??G.t))/52;if(yrs<4||(t.departAsked&&G.t-t.departAsked<52))continue;const p=0.002+(yrs-4)*0.0015+(t.kind==='actor'&&t.fame>0.75&&G.year<2010?0.002:0)+(t.morale<0.45?0.003:0)+(t.age>64?0.004:0);if(chance(p)){t.departAsked=G.t;add('depart',{s:s.id,id:t.id});break}}
   if(cast.length>1&&s.kind==='scripted'&&chance(0.035)){const bad=pairs(cast).find(([a,b])=>chem(a,b)<-0.25);if(bad)add('feud',{s:s.id,a:bad[0].id,b:bad[1].id})}
   if(s.writerId&&s.notes.length&&T(s.writerId)&&T(s.writerId).morale<0.45&&chance(0.08))add('walk',{s:s.id});
   if(s.edge>era('prog')*100+8&&chance(0.03))add('sponsor',{s:s.id});
@@ -1212,7 +1217,7 @@ function tvmToSeries(s,eps){if(s.spun)return 'Already a series.';s.spun=true;G.d
  const w=T(ns.writerId);if(w&&w.showId&&w.showId!==ns.id)ns.writerId=null;else if(w){w.net='P';w.deal='series';w.showId=ns.id;w.contract=104}
  press('Broadcast Ledger',`${G.net.name} turns its ${s.mini?'miniseries':'TV movie'} "${s.title}" into a weekly series`);
  return `"${esc(s.title)}" is now a ${GEN[g].n.toLowerCase()} on your shelf with ${eps} episodes ordered.${lost.length?` ${lost.map(esc).join(', ')} signed elsewhere, so you will need to recast in the show pop-up.`:''}${ns.writerId?'':' Its writer is busy, so hire a showrunner from the show pop-up.'}`}
-function fire(t,why){const s=t.showId&&S(t.showId);if(s){s.cast=s.cast.filter(x=>x!==t.id);s.hosts=s.hosts.filter(x=>x!==t.id);if(s.writerId===t.id)s.writerId=null}t.net='free';t.showId=null;t.deal=null;t.contract=0}
+function fire(t,why){const s=t.showId&&S(t.showId);if(s){(s.alumni||(s.alumni=[])).push({id:t.id,name:t.name,role:s.writerId===t.id?'Showrunner':s.hosts.includes(t.id)?'Host':s.cast[0]===t.id?'Lead':'Cast',from:t.onShowT??s.createdT??G.t,to:G.t,why:why||''});s.cast=s.cast.filter(x=>x!==t.id);s.hosts=s.hosts.filter(x=>x!==t.id);if(s.writerId===t.id)s.writerId=null}t.net='free';t.showId=null;t.deal=null;t.contract=0}
 function edgeAll(d){for(const s of G.shows)if(s.status==='air')s.edge=clamp(s.edge+d,0,100)}
 function heartland(d){for(const m of G.markets)if(m.cons>0.55){m.interest=clamp(m.interest+d,0,100);if(m.cl>0)m.trust=clamp(m.trust+d,0,100)}}
 function coastal(d){for(const m of G.markets)if(m.cons<0.4){m.interest=clamp(m.interest+d,0,100);if(m.cl>0)m.trust=clamp(m.trust+d,0,100)}}
@@ -1298,6 +1303,16 @@ const EVT={
   resolve:(c,i)=>{const t=T(c.id);if(!t||t.net!=='scout')return '';if(i===0){signHolding(t,2);return 'Signed. They\'re ours for a year.'}t.net=ri(0,2);t.contract=ri(60,150);return 'They signed with a rival.'}},
  backdoor:{make:c=>{const good=(c.rel??c.share)>0.22;return {title:`Backdoor pilot results: "${sn(c.s)}"`,body:`The movie drew a ${f1(c.demo)} in 18–49 (${pct(c.share)} share where cleared). ${good?'That is series-worthy.':'That is soft.'} Convert it into a full series?`,from:'Head of Programming',choices:[{l:'Order 13 episodes',d:''},{l:'Order 6 episodes (tryout)',d:''},{l:'Pass',d:''}],def:good?1:2}},
   resolve:(c,i)=>{const s=S(c.s);if(!s||i===2)return '';return tvmToSeries(s,i===0?13:6)}},
+ depart:{make:c=>{const s=S(c.s),t=T(c.id);if(!s||!t||t.showId!==s.id)return null;const yrs=Math.floor((G.t-(t.onShowT??G.t))/52);
+  const why=t.age>64?'is ready to retire':t.morale<0.45?'is burned out and wants out':t.kind==='actor'&&t.fame>0.75?'wants to leave for a movie career':'feels they have done everything they can with the role';
+  const lead=s.cast[0]===t.id||s.hosts[0]===t.id;
+  return {title:`${nm(c.id)} wants to leave "${sn(c.s)}"`,body:`After ${yrs} years on the show, ${nm(c.id)} ${why}. ${lead?'They are the face of the show, so losing them will hurt.':'Fans will miss them, but the show can go on.'} ${tenureLine(t)}`,from:'Business affairs',choices:[{l:`Pay them to stay (+40%, 2 more years)`,d:t.age>64?'50% they retire anyway':'Expensive but keeps the show intact'},{l:'Give them a farewell episode',d:'They leave; a big send-off boosts next week\'s ratings'},{l:'Write them out quietly',d:'They leave; fans grumble'}],def:1}},
+  resolve:(c,i)=>{const s=S(c.s),t=T(c.id);if(!s||!t)return '';const lead=s.cast[0]===t.id||s.hosts[0]===t.id;
+   if(i===0&&!(t.age>64&&chance(0.5))){t.pay*=1.4;t.contract=Math.max(t.contract,104);t.morale=clamp(t.morale+0.2);t.renegAsked=0;return `${esc(t.name)} signs on for two more years.`}
+   const farewell=i===1||i===0;fire(t,farewell?'farewell':'written out');if(t.age>64)t.net='gone';else t.noncompete=t.kind==='actor'&&t.fame>0.75?104:26;
+   s.buzz=clamp(s.buzz-(lead?(farewell?0.05:0.1):(farewell?0.02:0.05)));if(farewell)s.stunt=G.t+1;
+   press('The Coast Wire',farewell?`Tearful farewell: ${t.name} says goodbye to "${s.title}"`:`${t.name} quietly exits "${s.title}"`);
+   return `${esc(t.name)} ${i===0?'retired anyway, so we gave them a farewell episode':farewell?'gets a farewell episode next week':'has been written out'}. ${s.kind==='talk'||s.kind==='news'?'Add a new host from News & talk.':'You can add a new cast member from the show pop-up.'}`}},
  spinoff:{make:c=>{const s=S(c.s);if(!s)return null;return {title:`Series potential: "${sn(c.s)}"`,body:`Your ${s.mini?'miniseries':'TV movie'} drew a ${f1(c.demo)} in 18–49 (${pct(c.share)} share where cleared), well above what we usually get. Viewers want more, and the writer says there is a series in it. Turn it into a weekly ${GEN[tvmGenre(s)].n.toLowerCase()}?`,from:'Head of Programming',choices:[{l:'Order 13 episodes',d:''},{l:'Order 6 episodes (tryout)',d:''},{l:'Not now',d:'You can still convert it later from the show pop-up'}],def:2}},
   resolve:(c,i)=>{const s=S(c.s);if(!s||i===2)return '';return tvmToSeries(s,i===0?13:6)}},
  groupSwitch:{make:()=>{const cost=rnd(25,50)*costInf();return {title:'A station group wants to switch to you',body:`A broadcast group that owns stations in several uncleared markets will dump its current network if we pay ${fm(cost)} in affiliation fees. Our ratings got their attention.`,from:'Affiliate relations',choices:[{l:`Pay ${fm(cost)}`,d:'Big clearance jump'},{l:'Decline',d:''}],def:1,cost}},
@@ -1616,7 +1631,7 @@ TABV.talent=()=>{
  <div class="chips" style="margin-top:4px">${t.traits.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}${t.rumors.map(x=>`<span class="pill" style="border-color:var(--warn)">⚑ ${esc(x)}</span>`).join('')}</div>
  <div class="small" style="margin-top:4px">${t.known.skill?`Screen test: talent ${stars(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill)} · ${t.scandal>0.45?'<span class="bad">real baggage</span>':'clean'}`:'Talent unknown until screen-tested'}</div>
  <div class="row" style="gap:4px;margin-top:6px">${t.known.skill?'':`<button class="sm" data-act="screen" data-id="${t.id}">Screen test (${fm(0.02*costInf())})</button>`}<button class="sm pri" data-act="hold" data-id="${t.id}" data-sign="1">Sign 1-year holding deal (${fm(askPay(t)*0.25)}/wk)</button></div></div>`).join(''):'<p class="dim">No prospects. Send a scout out.</p>'}</div></div>
- <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><a href="#" data-act="tprof" data-id="${t.id}"><b>${esc(t.name)}</b></a><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?esc(S(t.showId).title):'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n ${t.contract<=8?'warn':''}">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><a href="#" data-act="tprof" data-id="${t.id}"><b>${esc(t.name)}</b></a><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?`${esc(S(t.showId).title)}${onShowW(t)!=null?`<div class="tiny dim">${tenureTxt(onShowW(t))} on the show</div>`:''}`:'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n ${t.contract<=8?'warn':''}">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
  <div class="g2" style="margin-top:14px"><div class="card"><h3>Relationship web</h3>${relWeb(roster)}</div>
  <div class="card"><h3>Free agents & rival contracts</h3><div class="row" style="gap:4px">${Object.entries(kinds).map(([k,n])=>`<button class="sm ${UI.talentKind===k?'pri':''}" data-act="tk" data-k="${k}">${n}</button>`).join('')}</div>
  <div style="max-height:420px;overflow-y:auto;margin-top:8px">${market.map(t=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">${tface(t,34)}<div class="sp"><b class="small">${esc(t.name)}</b> <span class="pill">${t.tier==='A'?'A-list':t.tier==='U'?'Unknown':t.tier+'-list'}</span><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · fame ${stars(t.fame)} · ${typeof t.net==='number'?`${G.rivals[t.net].ab}, contract ${t.contract} wk`:'free agent'} · asks ${fm(t.pay)}/wk</div></div>${t.net==='free'&&t.kind!=='writer'?`<button class="sm" data-act="hold" data-id="${t.id}" data-sign="1">Holding deal</button>`:''}</div>`).join('')}</div></div></div>`;
@@ -1648,8 +1663,8 @@ TABV.news=()=>{
  <div class="card"><h3>Develop a talk or news format</h3><p class="small dim">Cast hosts seat by seat, tape a test broadcast for focus-group notes, then launch. You can run as many talk shows as you have slots: ${slotUse}. Develop one format at a time; launch it and start the next.</p>
  <div class="row">${Object.entries(FMT).map(([k,f])=>`<button class="sm" data-act="tdev" data-k="${k}" ${f.news&&!N?'disabled title="Needs a news division"':''}>${f.n}</button>`).join('')}</div>
  ${UI.tdev?`<p class="small" style="margin-top:8px">In development: <b>${esc(FMT[UI.tdev.fmt].n)}</b> · <a href="#" data-act="tdevopen">open</a></p>`:''}</div></div>
- <div class="card" style="margin-top:14px"><h3>Your talk & news shows</h3>${talk.length?talk.map(s=>{const H=s.hosts.map(T).filter(Boolean);return `<div class="pj"><div class="row"><b class="sp">${esc(s.title)}</b><span class="pill">${FMT[s.fmt].n}</span><span class="pill">${s.status==='air'?esc(showSlot(s)):'Not scheduled'}</span>${s.war>G.t?'<span class="pill r">Late-night war</span>':''}${s.tabloid?'<span class="pill">Tabloid</span>':''}</div>
- <div class="row" style="margin-top:6px">${H.map(h=>`<div class="row" style="gap:6px">${tface(h,34)}<div><div class="small"><b>${esc(h.name)}</b></div><div class="tiny dim">${esc(h.arch)} · morale ${pct(h.morale)}</div></div><button class="sm ghost" data-act="replhost" data-id="${s.id}" data-h="${h.id}">Replace</button></div>`).join('')||'<span class="bad small">No host!</span>'}<button class="sm" data-act="addhost" data-id="${s.id}" ${H.length>=FMT[s.fmt].seats[1]?'disabled':''}>Add seat</button></div>
+ <div class="card" style="margin-top:14px"><h3>Your talk & news shows</h3>${talk.length?talk.map(s=>{const H=s.hosts.map(T).filter(Boolean);return `<div class="pj"><div class="row"><b class="sp">${esc(s.title)}</b><span class="pill">${FMT[s.fmt].n}</span><span class="pill">Season ${s.season}</span><span class="pill">${s.status==='air'?esc(showSlot(s)):'Not scheduled'}</span>${s.war>G.t?'<span class="pill r">Late-night war</span>':''}${s.tabloid?'<span class="pill">Tabloid</span>':''}</div>
+ <div class="row" style="margin-top:6px">${H.map(h=>`<div class="row" style="gap:6px">${tface(h,34)}<div><div class="small"><b>${esc(h.name)}</b></div><div class="tiny dim">${esc(h.arch)} · morale ${pct(h.morale)}${onShowW(h)!=null?` · ${tenureTxt(onShowW(h))} on air`:''}</div></div><button class="sm ghost" data-act="replhost" data-id="${s.id}" data-h="${h.id}">Replace</button></div>`).join('')||'<span class="bad small">No host!</span>'}<button class="sm" data-act="addhost" data-id="${s.id}" ${H.length>=FMT[s.fmt].seats[1]?'disabled':''}>Add seat</button></div>
  ${airBtns(s)}${s.last?`<p class="small dim">Last week ${f1(s.last.rating)} rating · ${f1(s.last.demo)} in 18–49 · ${fm((s.last.rev||0)-(s.last.cost||0))}/wk</p>`:''}</div>`}).join(''):'<p class="dim">No talk or news shows yet.</p>'}</div>`;
 };
 
@@ -1831,6 +1846,7 @@ function teamRec(s){
  if(!talk&&(s.kind==='scripted'||s.kind==='unscripted')){const w=T(s.writerId);
   if(!w)cast.push(['The show has no showrunner, so quality slips every week.',`<button class="sm pri" data-act="srun" data-id="${s.id}">Hire a showrunner</button>`]);
   else if(w.morale<0.35||(w.known.skill&&w.skill<0.5&&(['cancel','short'].includes(rec)||(st.trend??0)<-0.1))||(st.trend??0)<-0.2)cast.push([`Showrunner ${esc(w.name)} ${w.morale<0.35?`is burned out (morale ${pct(w.morale)})`:w.known.skill&&w.skill<0.5?'is not a strong writer':'has lost the thread'}. A new showrunner could turn it around.`,`<button class="sm" data-act="srun" data-id="${s.id}">Replace showrunner</button>`]);}
+ for(const t of ppl){const w=onShowW(t);if(w!=null&&w>=312&&(t.age>62||t.fame>0.8))cast.push([`${esc(t.name)} has been on the show ${tenureTxt(w)}${t.age>62?' and may retire soon':' and could be tempted away'}. Start thinking about who could step up.`,''])}
  for(const t of ppl)if(t.contract>0&&t.contract<=10)cast.push([`${esc(t.name)}'s contract ends in ${t.contract} weeks.`,'']);
  if(talk&&ppl.length&&avg(ppl.map(val))<0.45&&rec!=='full')cast.push(['The hosts are not connecting. A stronger host could turn this around.',`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${ppl[0].id}">Replace ${esc(ppl[0].name.split(' ')[0])}</button>`]);
  const L={wait:'Keep watching',full:'Renew: full season',renew:'Renew',final:'Renew: final season',short:'Renew: short order',cancel:'Cancel'};
@@ -1851,6 +1867,12 @@ function reportCard(s,sel){
  ${R.cast.length?`<div class="small" style="margin-top:6px"><b>Cast notes</b>${R.cast.map(([t,b])=>`<div class="row" style="gap:8px;margin-top:4px"><span class="sp">${t}</span>${b}</div>`).join('')}</div>`:''}
  ${sel||''}</div>`;
 }
+
+// ================= TENURE =================
+function tenureTxt(w){w=Math.max(0,Math.round(w));if(w<8)return w<=1?'just joined':`${w} weeks`;if(w<52)return `${Math.round(w/4.33)} months`;const y=Math.floor(w/52),m=Math.round((w%52)/4.33);return `${y} yr${y>1?'s':''}${m?` ${m} mo`:''}`}
+function onShowW(t){return t.showId&&t.onShowT!=null?G.t-t.onShowT:null}
+function tenureLine(t){const w=onShowW(t);if(w==null)return '';const yr=G.year-Math.floor(w/52);return `On the show ${tenureTxt(w)} (since ${yr}).`}
+function vetTag(t){const w=onShowW(t);return w!=null&&w>=260?' <span class="pill" style="border-color:var(--warn)">Fan favorite</span>':w!=null&&w<13?' <span class="pill">New</span>':''}
 // ================= MODALS =================
 const MOD={};
 function openM(t,args={}){UI.modal={t,...args};renderModal()}
@@ -2012,7 +2034,10 @@ MOD.show=m=>{
  <div class="g2"><div class="kv"><span>Season</span><span>${s.season}</span><span>Episodes</span><span>${s.kind==='synd'?'Library':`${s.aired}/${s.eps} this order · ${s.totalEps} total`}</span><span>Buzz</span><span>${stars(s.buzz)}</span><span>Critics</span><span>${s.totalEps||s.aired?Math.round(s.q*100)+'/100':'Not yet reviewed'}</span><span>Edge</span><span>${Math.round(s.edge)}</span><span>Representation</span><span>${Math.round(s.rep)}</span><span>Season average</span><span>${s.ss.n?`${f1(s.ss.r/n)} rating · ${f1(s.ss.d/n)} demo`:'—'}</span><span>Season P&L</span><span class="${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</span><span>Cost per new episode</span><span>${fm(costEp(s))}</span>${s.preempt?`<span>Preempted</span><span>${pct(s.preempt)} of clearance</span>`:''}${s.author?`<span>Author</span><span>${esc(s.author.name)} (${s.author.happy>0.6?'happy':s.author.happy<0.35?'furious':'uneasy'})</span>`:''}${s.notes.length?`<span>Network notes</span><span>${s.notes.length}</span>`:''}</div>
  <div><div class="small dim">Ratings history</div>${spark(s.hist.map(h=>h.r),260,60)}</div></div>
  ${ppl.length?`<h4>Cast & hosts</h4><div class="pick" style="grid-template-columns:minmax(0,1fr)">${ppl.map(t=>{const i=s.cast.indexOf(t.id);const isCast=i>=0&&s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm';const role=s.hosts.includes(t.id)?'Host':i===0?'Lead':i===1?'Co-lead':'Supporting';
-  return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span>${isCast&&i>0?`<span class="row" style="gap:4px">${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button></span>`:''}</div>`}).join('')}</div>
+  return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span>${vetTag(t)}<br><span class="tiny">${onShowW(t)!=null?`On the show ${tenureTxt(onShowW(t))}`:''}${t.contract?` · contract ${t.contract} wk left`:''}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span>${isCast&&i>0?`<span class="row" style="gap:4px">${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button></span>`:''}</div>`}).join('')}</div>
+ ${(s.kind==='scripted'||s.kind==='unscripted')&&s.status!=='cancelled'&&s.status!=='done'?`<p><button class="sm" data-act="addcastm" data-id="${s.id}">Add a cast member</button> <span class="tiny dim">Bring in someone new, or replace a departed star.</span></p>`:''}
+ ${s.alumni?.length?`<h4>Former cast & crew</h4><ul class="small" style="margin:0;padding-left:18px">${s.alumni.slice(-8).reverse().map(a=>`<li><b>${esc(a.name)}</b> (${esc(a.role)}) · ${tenureTxt(a.to-a.from)} on the show${a.why?`, ${esc(a.why)}`:''}</li>`).join('')}</ul>`:''}
+ ${s.past?.length?`<h4>Season history</h4><div class="scroll"><table><thead><tr><th>Season</th><th class="n">Avg rating</th><th class="n">18–49</th><th class="n">Profit</th></tr></thead><tbody>${s.past.slice(-10).reverse().map(p=>`<tr><td>${p.season} <span class="tiny dim">(${p.y})</span></td><td class="n">${f1(p.r)}</td><td class="n">${f1(p.d)}</td><td class="n ${p.profit>=0?'good':'bad'}">${fm(p.profit)}</td></tr>`).join('')}<tr><td><b>${s.season} (now)</b></td><td class="n">${s.ss.n?f1(s.ss.r/s.ss.n):'—'}</td><td class="n">${s.ss.n?f1(s.ss.d/s.ss.n):'—'}</td><td class="n ${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</td></tr></tbody></table></div>`:''}
  ${s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm'?'<p class="tiny dim">Promoting swaps billing with whoever holds that spot. The new lead gets a 15% raise and a morale boost; the demoted star may sulk, especially with a big ego.</p>':''}`:''}
  ${s.kind==='tvm'&&s.aired>=s.eps&&!s.spun?(()=>{const R=s.tvmRes||s.last;const v=R?.rel??0;return `<div class="hint"><b>Turn it into a series?</b> ${R?`It drew a ${f1(R.rating)} rating and ${f1(R.demo)} in 18–49. Your team says: <b class="${v>0.22?'good':v>0.15?'warn':'bad'}">${v>0.27?'a clear yes, audiences loved it':v>0.22?'worth a series':v>0.15?'a gamble: try a short order':'probably not, it was soft'}</b>.`:'It has not aired yet.'} It would become a weekly ${GEN[tvmGenre(s)].n.toLowerCase()}.<div class="row" style="margin-top:6px"><button class="sm" data-act="tvmseries" data-id="${s.id}" data-n="6">Order 6 episodes (tryout)</button><button class="sm ${v>0.22?'pri':''}" data-act="tvmseries" data-id="${s.id}" data-n="13">Order 13 episodes</button></div></div>`})():s.spun?'<p class="small dim">This movie has already been turned into a series.</p>':''}
  ${s.status==='ready'&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='synd'?`<h4>Best time slots</h4>${adviceHTML(s,{place:true})}`:''}
@@ -2072,7 +2097,7 @@ MOD.tprof=m=>{
  const sk=t.known.skill?(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill):null;
  return `<div class="row">${tface(t,80)}<div class="sp"><h2 style="margin:0">${esc(t.name)}</h2><div class="small dim">${tRole(t)} · ${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · age ${t.age}</div><div class="small">${where}${t.net==='P'?` · ${t.contract} weeks left · ${fm(t.pay)}/wk`:` · asks ${fm(t.pay)}/wk`}</div></div></div>
  <div class="kv" style="margin-top:12px"><span>Fame</span><span>${stars(t.fame)}</span><span>Talent</span><span>${sk==null?'Unknown until they work for you or screen-test':stars(sk)}</span><span>Morale</span><span>${pct(t.morale)}</span><span>Ego</span><span>${t.ego>0.75?'Big':t.ego>0.45?'Normal':'Low'}</span><span>Agent</span><span>${esc(t.agent||'None')}</span></div>
- <h3 style="margin-top:14px">Now</h3><p class="small">${talentSummary(t)}</p>
+ <h3 style="margin-top:14px">Now</h3><p class="small">${talentSummary(t)} ${tenureLine(t)}</p>
  <h3>Work with ${esc(G.net.name)}</h3>${cr.length?`<ul class="small">${cr.map(c=>`<li>${c.txt}</li>`).join('')}</ul>`:'<p class="small dim">Nothing yet.</p>'}
  ${gr.length?`<h3>Grudges</h3><p class="small">Can't stand ${gr.map(g=>esc(g.name)).join(', ')}.</p>`:''}
  <p><button class="pri" data-act="close">Close</button></p>`;
@@ -2161,6 +2186,15 @@ MOD.srun=m=>{
  <p class="small dim">A new showrunner shifts the show's quality toward their own talent over the next season. <b>Pragmatists</b> cut costs, <b>Perfectionists</b> polish but spend, <b>Crowdpleasers</b> broaden the appeal, <b>Auteurs</b> raise critical standing but fight notes. Firing a showrunner rattles the cast${s.author?' and the original author':''}.</p>
  <div class="pick" style="grid-template-columns:minmax(0,1fr)">${ws.map(w=>`<button class="opt" data-act="srpick" data-id="${s.id}" data-t="${w.id}">${tface(w,40)}<span class="sp"><b>${esc(w.name)}</b> <span class="pill">${w.tier==='A'?'Star showrunner':w.tier==='U'?'Unproven':'Working writer'}</span>${w.net==='P'?' <span class="pill">under contract</span>':''}<br><span class="tiny dim">${esc(w.temper)} · writing ${w.known.skill?stars(w.skill):'unknown'} · ${fm(w.net==='P'?w.pay:askPay(w))}/wk · signing fee ${fm(mandFee(w))}${w.grudges.some(g=>s.cast.includes(g))?' · <span class="bad">grudge with the cast</span>':''}</span></span></button>`).join('')||'<p class="dim">No writers available right now.</p>'}</div>`;
 };
+
+MOD.addcast=m=>{
+ const s=S(m.id);if(!s)return null;
+ const pseudo={g:s.g,cast:{lead:s.cast[0],co:s.cast[1],sup:s.cast[2]},tone:s.tone,propQ:null,sugg:[],tape:{},author:s.author};
+ const pool=G.talent.filter(t=>t.kind==='actor'&&!s.cast.includes(t.id)&&(t.net==='free'||(t.net==='P'&&!t.showId)||t.net==='scout'||(typeof t.net==='number'&&t.contract<=12))&&!(t.noncompete>0)&&!s.addDeclined?.[t.id]&&!(s.alumni||[]).some(a=>a.id===t.id&&G.t-a.to<104));
+ const list=pool.map(t=>({t,...castFit({...pseudo,cast:{lead:s.cast[0],co:s.cast[1]}},'sup',t)})).sort((a,b)=>b.v-a.v).slice(0,16);
+ return `<h2>Add a cast member: "${esc(s.title)}"</h2><p class="small dim">They join as a series regular on a three-year deal. ${s.cast.length?'Current cast: '+s.cast.map(T).filter(Boolean).map(t=>esc(t.name)).join(', ')+'.':'The show has no cast right now!'} If they outshine the lead, you can promote them later.</p>
+ <div class="pick" style="grid-template-columns:minmax(0,1fr)">${list.map(({t,why},i)=>`<button class="opt" data-act="addcast" data-id="${s.id}" data-t="${t.id}">${tface(t,40)}<span class="sp"><b>${esc(t.name)}</b> ${i<3?'<span class="pill" style="border-color:var(--good)">Recommended</span>':''} <span class="pill">${typeof t.net==='number'?'Poach from '+G.rivals[t.net].ab:t.net==='P'||t.net==='scout'?'Yours':t.tier==='A'?'A-list':'Free agent'}</span><br><span class="tiny dim">${esc(t.style)} · age ${t.age} · fame ${stars(t.fame)} · acting ${t.known.skill?stars(t.skill):'?'} · ${fm(t.pay*(typeof t.net==='number'?1.4:1))}/ep</span><br><span class="tiny">${why.slice(0,3).join(' · ')}</span></span></button>`).join('')||'<p class="dim">Nobody available.</p>'}</div>`;
+};
 // ================= ACTIONS =================
 function migrate(){if(!G)return;G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
  const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
@@ -2197,6 +2231,12 @@ const ACT={
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
  report:()=>openM('report'),
+ addcastm:d=>{if(UI.modal&&UI.modal.t==='show')UI.returnTo={...UI.modal};openM('addcast',{id:d.id})},
+ addcast:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series',declined:s.addDeclined||(s.addDeclined={})});if(r==='declined'){toast(`${t.name}'s agent passes`);renderModal();return}if(r!==true){toast(r);return}
+  if(typeof t.net==='number'){const fee=t.pay*8;if(!spend(fee))return;press('Broadcast Ledger',`${G.net.name} poaches ${t.name} from ${G.rivals[t.net].ab}`);t.pay*=1.4}
+  if(t.net!=='P'&&t.net!=='scout'&&!t.pay)t.pay=askPay(t);if(t.net==='scout')t.pay=t.pay||askPay(t);
+  t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.cast.push(t.id);t.onShowId=s.id;t.onShowT=G.t;
+  s.buzz=clamp(s.buzz+t.fame*0.04);press('Broadcast Ledger',`${t.name} joins the cast of "${s.title}"`);toast(`${t.name} joins "${s.title}"`);save();closeM()},
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
  writeoff:d=>{const t=T(d.id);const s=t.showId&&S(t.showId);fire(t);if(s){s.buzz=clamp(s.buzz-0.03);press('The Coast Wire',`${t.name} written off "${s.title}"`)}toast(`${t.name} has been written off`);save();UI.modal?renderModal():render()},
@@ -2344,7 +2384,7 @@ const ACT={
   const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
   for(const s of list){const v=$('rn-'+s.id)?.value;if(!v||v==='keep')continue;
    if(v==='cancel'){ACT.cancel({id:s.id});continue}
-   const wasHit=(s.ss.n?(s.ss.rel||0)/s.ss.n:0)>0.27||(s.last?.rel||0)>0.27;s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
+   const wasHit=(s.ss.n?(s.ss.rel||0)/s.ss.n:0)>0.27||(s.last?.rel||0)>0.27;archiveSeason(s);s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
    if(wasHit){s.costMult*=1.15;mail('Business affairs',`"${s.title}" is a hit, and everyone knows it`,'Agents, the studio and the guilds want their share. Next season costs 15% more per episode.')}
    const w=T(s.writerId);s.q=clamp(s.q+rnd(-0.05,0.03)+(w?(w.skill-0.6)*0.05:-0.03));
    for(const id of s.cast){const t=T(id);if(t){t.pay=Math.max(t.pay*1.08,askPay(t)*0.85);if(+v>=22&&G.year>=2013&&t.tier==='A')t.morale=clamp(t.morale-0.1)}}

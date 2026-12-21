@@ -117,7 +117,7 @@ function mkShow(o){
 // ================= MAIL / PRESS / DECISIONS =================
 function mail(from,title,body,urgent=false){G.mail.unshift({id:uid('m'),from,title,body,y:G.year,w:G.week,urgent,read:false});if(G.mail.length>120)G.mail.length=120}
 function press(src,h){G.press.unshift({src,h,y:G.year,w:G.week});if(G.press.length>80)G.press.length=80}
-const MAJOR_EVT=['capital','backdoor','spinoff','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
+const MAJOR_EVT=['depart','capital','backdoor','spinoff','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
 function decide(key,ctx={}){
  const e=EVT[key];if(!e)return;
  const d=e.make(ctx);if(!d)return;

@@ -34,6 +34,12 @@ const ACT={
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
  report:()=>openM('report'),
+ addcastm:d=>{if(UI.modal&&UI.modal.t==='show')UI.returnTo={...UI.modal};openM('addcast',{id:d.id})},
+ addcast:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series',declined:s.addDeclined||(s.addDeclined={})});if(r==='declined'){toast(`${t.name}'s agent passes`);renderModal();return}if(r!==true){toast(r);return}
+  if(typeof t.net==='number'){const fee=t.pay*8;if(!spend(fee))return;press('Broadcast Ledger',`${G.net.name} poaches ${t.name} from ${G.rivals[t.net].ab}`);t.pay*=1.4}
+  if(t.net!=='P'&&t.net!=='scout'&&!t.pay)t.pay=askPay(t);if(t.net==='scout')t.pay=t.pay||askPay(t);
+  t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.cast.push(t.id);t.onShowId=s.id;t.onShowT=G.t;
+  s.buzz=clamp(s.buzz+t.fame*0.04);press('Broadcast Ledger',`${t.name} joins the cast of "${s.title}"`);toast(`${t.name} joins "${s.title}"`);save();closeM()},
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
  writeoff:d=>{const t=T(d.id);const s=t.showId&&S(t.showId);fire(t);if(s){s.buzz=clamp(s.buzz-0.03);press('The Coast Wire',`${t.name} written off "${s.title}"`)}toast(`${t.name} has been written off`);save();UI.modal?renderModal():render()},
@@ -181,7 +187,7 @@ const ACT={
   const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
   for(const s of list){const v=$('rn-'+s.id)?.value;if(!v||v==='keep')continue;
    if(v==='cancel'){ACT.cancel({id:s.id});continue}
-   const wasHit=(s.ss.n?(s.ss.rel||0)/s.ss.n:0)>0.27||(s.last?.rel||0)>0.27;s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
+   const wasHit=(s.ss.n?(s.ss.rel||0)/s.ss.n:0)>0.27||(s.last?.rel||0)>0.27;archiveSeason(s);s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
    if(wasHit){s.costMult*=1.15;mail('Business affairs',`"${s.title}" is a hit, and everyone knows it`,'Agents, the studio and the guilds want their share. Next season costs 15% more per episode.')}
    const w=T(s.writerId);s.q=clamp(s.q+rnd(-0.05,0.03)+(w?(w.skill-0.6)*0.05:-0.03));
    for(const id of s.cast){const t=T(id);if(t){t.pay=Math.max(t.pay*1.08,askPay(t)*0.85);if(+v>=22&&G.year>=2013&&t.tier==='A')t.morale=clamp(t.morale-0.1)}}

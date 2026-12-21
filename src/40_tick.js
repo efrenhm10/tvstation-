@@ -226,6 +226,8 @@ function tickTalent(res){
   t.tenure++;
   if(t.contract>0)t.contract--;
   const s=t.showId&&S(t.showId);
+  if(s&&t.onShowId!==s.id){t.onShowT=t.onShowId===undefined?Math.max(s.createdT??G.t,G.t-(t.tenure||0)):G.t;t.onShowId=s.id}
+  if(!s&&t.onShowId){t.onShowId=null}
   let target=0.7;
   if(s&&s.last&&s.last.t===G.t){target+=((s.last.rel||0)-0.18)*1.2;if(s.notes.length&&t.kind==='writer')target-=0.06*s.notes.length}
   if(t.deal==='holding')target-=0.05+(G.t-(t.signT||0))/600;
@@ -243,6 +245,7 @@ function tickTalent(res){
 }
 
 // ================= SHOWS =================
+function archiveSeason(s){if(!s.ss?.n)return;(s.past||(s.past=[])).push({season:s.season,y:G.year,r:s.ss.r/s.ss.n,d:s.ss.d/s.ss.n,profit:s.ss.profit,n:s.ss.n,cast:(s.kind==='talk'||s.kind==='news'?s.hosts:s.cast).length});if(s.past.length>40)s.past.shift()}
 function tickShows(res){
  const cells=airedCells();
  for(const s of G.shows){
@@ -310,6 +313,7 @@ function tickCalendar(res){
  if(w===37)emmys();
  if(w===38){
   refreshRivals();
+  for(const s of G.shows)if((s.kind==='talk'||s.kind==='news')&&s.status!=='cancelled'&&s.status!=='done'&&s.ss.n){archiveSeason(s);s.season++;s.ss={r:0,d:0,n:0,profit:0};s.succAsked=0}
   if(G.makegood>1){const owed=G.makegood*(G.last?.fin.D||1)*AD_BASE*adInf()*0.6;G.cash-=owed;mail('Ad sales',`Unpaid make-goods settled: ${fm(owed)}`,'We ran out of inventory to make good on last season\'s guarantees, so advertisers got cash back.');G.makegood=0}
   G.scatter=rnd(0.85,1.25);
   press('Broadcast Ledger',`Fall season ${G.year} premieres; ${G.rivals.map(r=>r.ab).join(', ')} unveil new lineups`);
@@ -410,6 +414,7 @@ function tickRandom(res){
  const onAir=G.shows.filter(s=>s.status==='air');
  for(const s of onAir){
   const cast=s.cast.map(T).filter(Boolean);
+  for(const t of [...cast,...s.hosts.map(T).filter(Boolean)]){const yrs=(G.t-(t.onShowT??G.t))/52;if(yrs<4||(t.departAsked&&G.t-t.departAsked<52))continue;const p=0.002+(yrs-4)*0.0015+(t.kind==='actor'&&t.fame>0.75&&G.year<2010?0.002:0)+(t.morale<0.45?0.003:0)+(t.age>64?0.004:0);if(chance(p)){t.departAsked=G.t;add('depart',{s:s.id,id:t.id});break}}
   if(cast.length>1&&s.kind==='scripted'&&chance(0.035)){const bad=pairs(cast).find(([a,b])=>chem(a,b)<-0.25);if(bad)add('feud',{s:s.id,a:bad[0].id,b:bad[1].id})}
   if(s.writerId&&s.notes.length&&T(s.writerId)&&T(s.writerId).morale<0.45&&chance(0.08))add('walk',{s:s.id});
   if(s.edge>era('prog')*100+8&&chance(0.03))add('sponsor',{s:s.id});
