@@ -12,6 +12,24 @@ function placeShow(id,n,c){
  for(const k in G.dp)if(G.dp[k]===id)G.dp[k]=null;
  s.status='air';
 }
+function gridPos(id){for(let n=0;n<7;n++)for(let c=0;c<6;c++)if(G.sched[n][c]===id)return {n,c};return null}
+// Can show `id` trade places with the single show sitting in its target slot?
+function swapPlan(id,n,c){
+ const s=S(id);const from=gridPos(id);const occ=slotOcc(s,n,c);
+ if(!from||occ.length!==1)return null;const o=occ[0];const lo=GEN[o.g]?.len||2;
+ if(from.c+lo>6)return null;
+ // o must start exactly where the target slot starts (no half-overlaps)
+ if(G.sched[n][c]!==o.id||(c>0&&G.sched[n][c-1]===o.id))return null;
+ for(let k=from.c;k<from.c+lo;k++){const x=G.sched[from.n][k];if(x&&x!==id&&x!==o.id)return null}
+ return {o,from};
+}
+function placeAnnounce(id,n,c,bumped){const s=S(id);toast(`"${s.title}" now airs ${NIGHTS[n]} ${CELLS[c]}${bumped.length?`. Back on the shelf: ${bumped.map(o=>'"'+o.title+'"').join(', ')}`:''}`)}
+function autoFill(){
+ const ready=G.shows.filter(s=>s.status==='ready'&&eligibleGrid(0).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps)).sort((a,b)=>basePull(b)-basePull(a));
+ const done=[];
+ for(const s of ready){const a=slotAdvice(s,1,true)[0];if(!a)continue;placeShow(s.id,a.n,a.c);done.push(`"${s.title}" → ${slotName(a)}`)}
+ return done;
+}
 function offerAccept(t,p){
  if(t.noncompete>0)return 'Still under a non-compete for '+t.noncompete+' more weeks.';
  if(p.declined?.[t.id])return 'Already passed on this project.';
@@ -62,9 +80,19 @@ const ACT={
  dec:d=>{resolveDecision(d.id,+d.i);save();render()},
  pick:d=>openM('pick',{n:+d.n,c:+d.c}),
  pickdp:d=>openM('pickdp',{k:d.k}),
- place:d=>{placeShow(d.id,+d.n,+d.c);closeM();save()},
+ place:d=>{const n=+d.n,c=+d.c,s=S(d.id);const occ=slotOcc(s,n,c);
+  if(occ.length){openM('conflict',{id:d.id,n,c});return}
+  placeShow(d.id,n,c);placeAnnounce(d.id,n,c,[]);closeM();save()},
+ placeforce:d=>{const n=+d.n,c=+d.c,s=S(d.id);const occ=slotOcc(s,n,c);placeShow(d.id,n,c);placeAnnounce(d.id,n,c,occ);closeM();save()},
+ swapslots:d=>{const n=+d.n,c=+d.c;const sp=swapPlan(d.id,n,c);if(!sp){toast('Those two can\'t trade places');return}
+  const s=S(d.id);unschedule(d.id);unschedule(sp.o.id);placeShow(d.id,n,c);placeShow(sp.o.id,sp.from.n,sp.from.c);
+  toast(`Swapped: "${s.title}" → ${NIGHTS[n]} ${CELLS[c]}, "${sp.o.title}" → ${NIGHTS[sp.from.n]} ${CELLS[sp.from.c]}`);closeM();save()},
+ autofill:()=>{const d=autoFill();toast(d.length?`Scheduled ${d.length} show${d.length>1?'s':''} into open slots. Nothing was bumped.`:'No open slot fits your ready shows. Nothing was moved.');save()},
+ unair:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id){G.dp[k]=null;s.status='ready'}toast(`"${s.title}" is back on the shelf`);closeM();save()},
+ sv:d=>{UI.sv=d.v;render()},
  clear:d=>{unschedule(G.sched[+d.n][+d.c]);closeM();save()},
- placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&old!==d.id&&S(old)){S(old).status='ready';toast(`"${S(old).title}" is off the air now. Give it another slot from News & talk`)}else toast(`"${s.title}" airs at ${DP[d.k].time}`);closeM();save()},
+ placedp:d=>{const s=S(d.id);if(G.dp[d.k]&&G.dp[d.k]!==d.id&&!d.force){openM('conflictdp',{id:d.id,k:d.k});return}unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&old!==d.id&&S(old)){S(old).status='ready';toast(`"${S(old).title}" is off the air now. Give it another slot from News & talk`)}else toast(`"${s.title}" airs at ${DP[d.k].time}`);closeM();save()},
+ swapdp:d=>{const s=S(d.id);const from=Object.keys(G.dp).find(k=>G.dp[k]===d.id);const o=S(G.dp[d.k]);if(!from||!o)return;G.dp[from]=o.id;G.dp[d.k]=s.id;toast(`Swapped: "${s.title}" → ${DP[d.k].time}, "${o.title}" → ${DP[from].time}`);closeM();save()},
  cleardp:d=>{const old=G.dp[d.k];G.dp[d.k]=null;if(old&&S(old))S(old).status='ready';closeM();save()},
  hold:d=>{
   if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}

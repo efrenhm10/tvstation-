@@ -15,17 +15,54 @@ function eligibleGrid(c){
 }
 const SLOT_OK={morning:s=>s.fmt==='morning'||s.kind==='synd',day:s=>s.fmt==='daytalk'||s.g==='game'||s.kind==='synd',access:s=>s.fmt==='evening'||s.g==='game'||s.kind==='synd',late:s=>s.fmt==='late'||s.kind==='synd'};
 const dpOk=(k,s)=>SLOT_OK[DP[k].slot](s);
+function epsTxt(s){if(s.kind==='synd')return 'reruns';if(s.kind==='tvm')return s.aired>=s.eps?'already aired (repeat)':'unaired';if(s.kind==='movie')return 'film';const left=s.eps-s.aired;return left>0?`${left} new ep${left>1?'s':''} left`:'out of new episodes (repeats)'}
+function lastTxt(s){const o=s.last;return o?`${f1(o.rating)} rating · ${showVerdict(s)}`:'not aired yet'}
 MOD.pick=m=>{
- const cur=G.sched[m.n][m.c];const list=eligibleGrid(m.c);
- return `<h2>${NIGHTS[m.n]} ${CELLS[m.c]}</h2>${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="clear" data-n="${m.n}" data-c="${m.c}">Remove from schedule</button></p>`:''}
- <div class="pick">${list.map(s=>{const p=showPull(Object.assign(Object.create(null),s,{_new:s.kind==='synd'?false:s.aired<s.eps}),m.c);return `<button class="opt" data-act="place" data-id="${s.id}" data-n="${m.n}" data-c="${m.c}"><span class="gcol" style="background:${gcol(s.g)};width:12px;height:40px"></span><span><b>${esc(s.title)}</b><br><span class="tiny dim">${kindLabel(s)} · ${GEN[s.g].len/2} hr · strength ${Math.round(p)}${s.status==='air'?' · now '+esc(showSlot(s)):''}</span></span></button>`}).join('')||'<p class="dim">Nothing fits this slot. Two-hour movies must start by 8:30, hour shows by 9:30.</p>'}</div>
- <p class="small dim">Rivals here: ${G.rivals.map(r=>`${r.ab} "${esc(r.grid[m.n][m.c>>1].title)}" (${Math.round(r.grid[m.n][m.c>>1].pull)})`).join(' · ')}</p>`;
+ const cur=G.sched[m.n][m.c];const cs=cur&&S(cur);const curStart=cs?gridPos(cur):null;
+ const list=eligibleGrid(m.c).filter(s=>s.id!==cur&&!(s.kind==='tvm'&&s.aired>=s.eps&&s.status!=='ready'));
+ const est=list.map(s=>({s,e:slotEst(s,m.n,m.c)})).sort((a,b)=>b.e.rating-a.e.rating);
+ const ready=est.filter(x=>x.s.status==='ready'),moving=est.filter(x=>x.s.status==='air');
+ const best=est[0]?.s.id;
+ const opt=({s,e})=>{const from=s.status==='air'?showSlot(s):'';const bump=e.occ.filter(o=>o.id!==cur);
+  return `<button class="opt" data-act="place" data-id="${s.id}" data-n="${m.n}" data-c="${m.c}"><span class="gcol" style="background:${gcol(s.g)};width:10px;height:44px"></span><span style="flex:1"><b>${esc(s.title)}</b>${s.id===best?' <span class="pill okp">Best fit</span>':''}<br><span class="tiny dim">${kindLabel(s)} · ${GEN[s.g].len/2} hr · ${epsTxt(s)}</span><br><span class="tiny">Est. <b>${f1(e.rating)}</b> rating here${from?` · <span class="warn">moves from ${esc(from)}</span>`:''}${bump.length?` · <span class="bad">also bumps ${esc(bump.map(o=>o.title).join(', '))}</span>`:''}</span></span></button>`};
+ return `<h2>${NIGHTS[m.n]} ${CELLS[m.c]}</h2>
+ ${cs?`<div class="nowair"><span class="gcol" style="background:${gcol(cs.g)};width:10px;height:40px"></span><div style="flex:1"><div class="tiny dim">Airing now${curStart&&curStart.c!==m.c?` (from ${CELLS[curStart.c]})`:''}</div><b>${esc(cs.title)}</b><div class="tiny">${lastTxt(cs)} · ${epsTxt(cs)}</div></div><button class="sm" data-act="show" data-id="${cs.id}">Details</button><button class="sm ghost" data-act="unair" data-id="${cs.id}">Take off the air</button></div>
+ <p class="small dim">Pick a show below to put here instead. You'll be asked before anything comes off.</p>`:`<p class="small dim">This slot is open. Shows are sorted by how well they'd likely do here.</p>`}
+ ${ready.length?`<h4>Ready to air (${ready.length})</h4><div class="pick">${ready.map(opt).join('')}</div>`:''}
+ ${moving.length?`<details ${ready.length?'':'open'} style="margin-top:10px"><summary class="small"><b>Move a show that's already on the air (${moving.length})</b></summary><div class="pick" style="margin-top:8px">${moving.map(opt).join('')}</div></details>`:''}
+ ${!est.length?'<p class="dim">Nothing fits this slot. Two-hour movies must start by 8:30, hour shows by 9:30.</p>':''}
+ <p class="small dim" style="margin-top:10px">Rivals here: ${G.rivals.map(r=>`${r.ab} "${esc(r.grid[m.n][m.c>>1].title)}" (${Math.round(r.grid[m.n][m.c>>1].pull)})`).join(' · ')}</p>`;
+};
+MOD.conflict=m=>{
+ const s=S(m.id);if(!s)return null;const occ=slotOcc(s,m.n,m.c);if(!occ.length)return null;
+ const sp=swapPlan(m.id,m.n,m.c);const open=slotAdvice(s,3,true);const from=gridPos(m.id);
+ return `<h2>That slot is taken</h2>
+ <p>You want <b>${esc(s.title)}</b> at <b>${NIGHTS[m.n]} ${CELLS[m.c]}</b>${from?` (it's on ${NIGHTS[from.n]} ${CELLS[from.c]} now)`:''}, but this is already airing there:</p>
+ ${occ.map(o=>`<div class="nowair"><span class="gcol" style="background:${gcol(o.g)};width:10px;height:36px"></span><div style="flex:1"><b>${esc(o.title)}</b><div class="tiny">${esc(showSlot(o))} · ${lastTxt(o)} · ${epsTxt(o)}</div></div></div>`).join('')}
+ <h4>What do you want to do?</h4>
+ <div class="pick">
+ ${sp?`<button class="opt" data-act="swapslots" data-id="${s.id}" data-n="${m.n}" data-c="${m.c}"><span><b>Swap them</b><br><span class="tiny dim">"${esc(s.title)}" goes to ${NIGHTS[m.n]} ${CELLS[m.c]}, "${esc(sp.o.title)}" takes ${NIGHTS[sp.from.n]} ${CELLS[sp.from.c]}. Nothing leaves the air.</span></span></button>`:''}
+ ${open.map(o=>`<button class="opt" data-act="place" data-id="${s.id}" data-n="${o.n}" data-c="${o.c}"><span><b>Use an open slot: ${slotName(o)}</b><br><span class="tiny dim">Est. ${f1(o.rating)} rating. ${o.why.slice(0,1).join('')||'Open slot'}. Nothing is bumped.</span></span></button>`).join('')}
+ <button class="opt" data-act="placeforce" data-id="${s.id}" data-n="${m.n}" data-c="${m.c}" style="border-color:var(--bad)"><span><b class="bad">Replace it</b><br><span class="tiny dim">${esc(occ.map(o=>'"'+o.title+'"').join(' and '))} come${occ.length>1?'':'s'} off the air and go${occ.length>1?'':'es'} back to the shelf. You can reschedule ${occ.length>1?'them':'it'} later.</span></span></button>
+ </div>
+ <p style="margin-top:12px"><button class="ghost" data-act="close">Cancel, change nothing</button></p>`;
+};
+MOD.conflictdp=m=>{
+ const s=S(m.id),o=S(G.dp[m.k]);if(!s||!o)return null;
+ const from=Object.keys(G.dp).find(k=>G.dp[k]===s.id);const canSwap=from&&dpOk(from,o);
+ const free=Object.keys(DP).filter(k=>!G.dp[k]&&dpOk(k,s));
+ return `<h2>That slot is taken</h2><p><b>${esc(o.title)}</b> airs at ${DP[m.k].time} (${lastTxt(o)}). What should happen to it?</p>
+ <div class="pick">
+ ${canSwap?`<button class="opt" data-act="swapdp" data-id="${s.id}" data-k="${m.k}"><span><b>Swap them</b><br><span class="tiny dim">"${esc(s.title)}" moves to ${DP[m.k].time}, "${esc(o.title)}" takes ${DP[from].time}.</span></span></button>`:''}
+ ${free.map(k=>`<button class="opt" data-act="placedp" data-id="${s.id}" data-k="${k}"><span><b>Use the open slot: ${DP[k].n} ${DP[k].time}</b><br><span class="tiny dim">Nothing is bumped.</span></span></button>`).join('')}
+ <button class="opt" data-act="placedp" data-force="1" data-id="${s.id}" data-k="${m.k}" style="border-color:var(--bad)"><span><b class="bad">Replace it</b><br><span class="tiny dim">"${esc(o.title)}" goes back to the shelf.</span></span></button></div>
+ <p style="margin-top:12px"><button class="ghost" data-act="close">Cancel, change nothing</button></p>`;
 };
 MOD.pickdp=m=>{
  const list=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&dpOk(m.k,s));const cur=G.dp[m.k];
  return `<h2>${DP[m.k].n} daypart</h2><p class="small dim">${DP[m.k].time}, five days a week. ${{access:'An evening newscast here wins affiliates; a game show or reruns make money.',late:'Late-night talk shows go here. You can run two: 11:35 and 12:35. A strong 11:35 show hands viewers to the 12:35 one.',morning:'Morning shows need a news division and co-host chemistry.',day:'Daytime talk shows, panels, game shows and reruns go here. You have three daytime hours to fill.'}[DP[m.k].slot]}</p>
  ${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="cleardp" data-k="${m.k}">Remove</button></p>`:''}
- <div class="pick">${list.map(s=>`<button class="opt" data-act="placedp" data-id="${s.id}" data-k="${m.k}"><b>${esc(s.title)}</b><br><span class="tiny dim">${kindLabel(s)}</span></button>`).join('')||'<p class="dim">Nothing suitable. Develop a format in News & talk, or win syndicated reruns in Acquisitions.</p>'}</div>`;
+ <div class="pick">${list.map(s=>`<button class="opt" data-act="placedp" data-id="${s.id}" data-k="${m.k}"><b>${esc(s.title)}</b><br><span class="tiny dim">${kindLabel(s)}${s.status==='air'?` · <span class="warn">now ${esc(showSlot(s))}</span>`:''}</span></button>`).join('')||'<p class="dim">Nothing suitable. Develop a format in News & talk, or win syndicated reruns in Acquisitions.</p>'}</div>`;
 };
 MOD.room=m=>{
  const a=G.auctions.find(x=>x.id===m.id)||m.a;if(!a)return null;

@@ -174,8 +174,37 @@ TABV.desk=()=>{
 };
 
 // ================= TAB: SCHEDULE =================
+function health(s){const o=s.last;if(!o||o.rel==null)return ['hn','new'];return o.rel>0.27?['hg','hit']:o.rel>0.18?['hf','fine']:o.rel>0.12?['hw','soft']:['hb','struggling']}
+function cellTag(s){
+ if(s.kind==='synd')return 'Reruns';if(s.kind==='movie')return 'Movie';
+ if(s.kind==='tvm')return s.aired>=s.eps?'Repeat':'Premieres';
+ const left=s.eps-s.aired;if(!s.last)return 'Premieres';if(left<=0)return '<span class="ctag warn">Repeats</span>';if(left<=2)return `<span class="ctag warn">${left} new left</span>`;if(s.hold)return '<span class="ctag">On hold</span>';return `${s.aired}/${s.eps}`;
+}
+function needsSlot(){return G.shows.filter(s=>s.status==='ready'&&((eligibleGrid(0).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps))||s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')))}
+function schedCheck(){
+ let open=0;for(let n=0;n<7;n++)for(let c=0;c<6;c+=2)if(!G.sched[n][c]&&!G.sched[n][c+1])open++;
+ const air=G.shows.filter(s=>s.status==='air');
+ const low=air.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.eps-s.aired<=2);
+ const weak=air.filter(s=>s.kind!=='synd'&&health(s)[0]==='hb');
+ const dpOpen=Object.keys(DP).filter(k=>!G.dp[k]).length;
+ return {open,low,weak,dpOpen};
+}
+function readyChip(s){
+ const talk=s.kind==='talk'||s.kind==='news';
+ if(talk){const ks=Object.keys(DP).filter(k=>!G.dp[k]&&dpOk(k,s));
+  return `<div class="chip">${gdot(s.g)}<div style="flex:1;min-width:0"><a href="#" data-act="show" data-id="${s.id}"><b>${esc(s.title)}</b></a><div class="tiny dim">${kindLabel(s)} · weekdays</div><div class="tiny">${ks.length?`Open: ${DP[ks[0]].time}`:'<span class="warn">All its slots are full</span>'}</div></div>${ks.length?`<button class="sm pri" data-act="placedp" data-id="${s.id}" data-k="${ks[0]}">Air it</button>`:`<button class="sm" data-act="tab" data-t="news">News & talk</button>`}</div>`}
+ const a=s.kind==='synd'?null:slotAdvice(s,1,true)[0];
+ return `<div class="chip">${gdot(s.g)}<div style="flex:1;min-width:0"><a href="#" data-act="show" data-id="${s.id}"><b>${esc(s.title)}</b></a><div class="tiny dim">${kindLabel(s)} · ${GEN[s.g].len/2} hr · ${epsTxt(s)}</div><div class="tiny">${a?`Best open slot: <b>${slotName(a)}</b> (est. ${f1(a.rating)})`:s.kind==='synd'?'Click any open slot on the grid':'<span class="warn">No open slot fits</span>'}</div></div>${a?`<button class="sm pri" data-act="place" data-id="${s.id}" data-n="${a.n}" data-c="${a.c}">Put it there</button>`:''}</div>`;
+}
+function onAirRows(){
+ const order=s=>{const p=gridPos(s.id);if(p)return p.n*10+p.c;const k=Object.keys(DP).indexOf(Object.keys(G.dp).find(k=>G.dp[k]===s.id));return 100+k};
+ return G.shows.filter(s=>s.status==='air').sort((a,b)=>order(a)-order(b));
+}
 TABV.sched=()=>{
- const L=G.last;const sw=inSweeps();
+ const L=G.last;const sw=inSweeps();const v=UI.sv||'grid';
+ const tabs=`<div class="row segs" style="gap:4px;margin-bottom:12px">${[['grid','Week grid'],['list','Everything on the air'],['rivals','Rivals & sweeps']].map(([k,n])=>`<button class="sm ${v===k?'pri':''}" data-act="sv" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}<button class="sm" data-act="report">Season report</button></div>`;
+ if(v==='list')return tabs+schedList(sw);
+ if(v==='rivals')return tabs+schedRivals();
  let grid=`<div class="hd"></div>${CELLS.map(c=>`<div class="hd">${c}</div>`).join('')}`;
  for(let n=0;n<7;n++){
   grid+=`<div class="nt">${NIGHTS[n]}</div>`;
@@ -184,33 +213,43 @@ TABV.sched=()=>{
    if(id&&c>0&&G.sched[n][c-1]===id)continue;
    let span=1;while(id&&c+span<6&&G.sched[n][c+span]===id)span++;
    const s=id&&S(id);
-   if(s){const o=L?.shows[id];grid+=`<button class="cell full" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}"><b>${esc(s.title)}</b>${kindLabel(s)}${s.kind==='tvm'||s.kind==='movie'?'':s.kind==='scripted'||s.kind==='unscripted'?` · ${s.aired}/${s.eps}`:''}${o?`<br><span class="rt">${f1(o.rating)} · ${f1(o.demo)} demo</span>`:''}</button>`}
-   else grid+=`<button class="cell" data-act="pick" data-n="${n}" data-c="${c}">Local programming<br>+ add</button>`;
+   if(s){const o=L?.shows[id];const h=health(s);grid+=`<button class="cell full ${h[0]}" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}" title="${esc(s.title)}: ${h[1]}"><b>${esc(s.title)}</b><span class="tiny">${cellTag(s)}</span>${o?`<br><span class="rt">${f1(o.rating)}</span> <span class="tiny">· ${f1(o.demo)} demo</span>`:''}</button>`}
+   else grid+=`<button class="cell" data-act="pick" data-n="${n}" data-c="${c}">Open<br><span class="tiny">+ add</span></button>`;
   }
  }
- const dps=Object.keys(DP).map(k=>{const s=G.dp[k]&&S(G.dp[k]);const o=L?.dp?.[k];return `<button class="cell ${s?'full':''}" style="${s?'background:var(--talk)':''};min-height:70px" data-act="pickdp" data-k="${k}"><b>${DP[k].n} · ${DP[k].time}</b>${s?esc(s.title):'Affiliates program locally<br>+ add'}${o?`<br><span class="rt">${f1(o.rating)} · ${f1(o.demo)} demo</span>`:''}</button>`}).join('');
- const shelf=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&s.kind!=='talk'&&!(s.kind==='news'&&s.fmt!=='mag'));
- const rv=G.rivals[UI.rv];
- return `<div class="card"><div class="row"><h3 style="margin:0">Primetime grid</h3><span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}</div>
- <p class="small dim">Click a slot to schedule. Hour-long shows take two half-hours; movies take two hours. Strong lead-ins carry audiences into the next show, especially within the same genre family.</p>
+ const dps=Object.keys(DP).map(k=>{const s=G.dp[k]&&S(G.dp[k]);const o=L?.dp?.[k];return `<button class="cell ${s?'full '+health(s)[0]:''}" style="${s?'background:var(--talk)':''};min-height:70px" data-act="pickdp" data-k="${k}"><b>${DP[k].n} · ${DP[k].time}</b>${s?esc(s.title):'Open<br><span class="tiny">+ add</span>'}${o?`<br><span class="rt">${f1(o.rating)} · ${f1(o.demo)} demo</span>`:''}</button>`}).join('');
+ const need=needsSlot();const ck=schedCheck();
+ const canAuto=need.some(s=>s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='synd');
+ return tabs+`<div class="card tray"><div class="row"><h3 style="margin:0">Needs a slot${need.length?` (${need.length})`:''}</h3><span class="sp"></span>${canAuto&&ck.open?`<button class="pri" data-act="autofill">Fill open slots for me</button>`:''}</div>
+ ${need.length?`<p class="tiny dim">"Put it there" and "Fill open slots" only use <b>empty</b> slots. Nothing already airing is ever taken off without asking you.</p><div class="chips">${need.map(readyChip).join('')}</div>`:'<p class="small dim">Every finished show is on the air. New ones from the Writers\' room and Acquisitions show up here.</p>'}
+ <div class="checks">${[[ck.open,`open primetime hour${ck.open===1?'':'s'}`,ck.open?'warn':'good'],[ck.low.length,`show${ck.low.length===1?'':'s'} running out of new episodes`,ck.low.length?'warn':'good',ck.low],[ck.weak.length,`struggling show${ck.weak.length===1?'':'s'}`,ck.weak.length?'bad':'good',ck.weak],[ck.dpOpen,`open weekday slot${ck.dpOpen===1?'':'s'}`,ck.dpOpen?'warn':'good']].map(([nn,t,cl,arr])=>`<span class="ck ${cl}"><b>${nn}</b> ${t}${arr&&arr.length?`: ${arr.slice(0,3).map(s=>`<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a>`).join(', ')}`:''}</span>`).join('')}</div></div>
+ <div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">Primetime grid</h3>
+ <p class="small dim">Click any slot to see what's there and choose what airs. Hour shows take two half-hours; movies take two hours. A strong show hands viewers to the one after it.</p>
  <div class="scroll"><div class="sched">${grid}</div></div>
- <h4 style="margin-top:14px">Weekday time slots (Monday to Friday)</h4><p class="tiny dim">Three daytime hours and two late-night hours, so you can run several talk shows at once.</p><div class="dps">${dps}</div></div>
- <div class="g2" style="margin-top:14px">
- <div class="card"><div class="row"><h3 style="margin:0">Shelf & on-air controls</h3><span class="sp"></span><button class="sm pri" data-act="report">Season report</button></div>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
-  const canStunt=sw&&s.status==='air'&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';
-  const canSynd=s.owned&&!s.synd&&s.totalEps>=88;
-  return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td>${s.status==='air'?esc(showSlot(s)):(()=>{const a=s.kind==='synd'?null:slotAdvice(s,1)[0];return `On the shelf${a?`<div class="tiny">Best: ${slotName(a)}</div><button class="sm pri" data-act="place" data-id="${s.id}" data-n="${a.n}" data-c="${a.c}">Put it there</button>`:''}`})()}</td><td>${s.kind==='synd'?'Library':s.kind==='tvm'?(s.aired>=s.eps?'Aired (repeat)':'Unaired'):`${s.aired}/${s.eps}${s.kind==='scripted'?' · S'+s.season:''}`}</td><td><div class="row" style="gap:4px">
-  ${(s.kind==='scripted'||s.kind==='unscripted')&&s.status==='air'?`<button class="sm" data-act="hold" data-id="${s.id}">${s.hold?'Resume new eps':'Hold new eps'}</button>`:''}
+ <div class="legend tiny"><span><i class="hg"></i>Hit</span><span><i class="hf"></i>Doing fine</span><span><i class="hw"></i>Soft</span><span><i class="hb"></i>Struggling</span><span><i class="hn"></i>New</span></div>
+ <h4 style="margin-top:14px">Weekday time slots (Monday to Friday)</h4><div class="dps">${dps}</div></div>`;
+};
+function schedList(sw){
+ const rows=onAirRows();const vault=G.shows.filter(s=>s.kind==='tvm'&&s.aired>=s.eps&&s.status==='ready');
+ const row=s=>{const canStunt=sw&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';const canSynd=s.owned&&!s.synd&&s.totalEps>=88;const h=health(s);
+  return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td>${esc(showSlot(s))}</td><td>${s.last?`${f1(s.last.rating)} <span class="tiny ${h[0]==='hg'?'good':h[0]==='hb'?'bad':h[0]==='hw'?'warn':'dim'}">${h[1]}</span>`:'<span class="dim">new</span>'}</td><td>${epsTxt(s)}</td><td><div class="row" style="gap:4px">
+  ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm" data-act="hold" data-id="${s.id}" title="Air repeats and save new episodes for later">${s.hold?'Resume new eps':'Hold new eps'}</button>`:''}
   ${canStunt?`<button class="sm pri" data-act="stunt" data-id="${s.id}" title="Big guest star, wedding or cliffhanger for next week">Sweeps stunt (${fm(0.4*costInf())})</button>`:''}
-  ${s.kind==='tvm'&&s.aired>=s.eps&&!s.spun?`<button class="sm ${(s.tvmRes||s.last)?.rel>0.22?'pri':''}" data-act="show" data-id="${s.id}" title="See how it did and turn it into a weekly series">Make it a series?</button>`:''}
   ${canSynd?`<button class="sm" data-act="syndsell" data-id="${s.id}">Sell to syndication</button>`:''}
-  ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="dim">Nothing on the shelf. Develop shows in the Writers\' room or buy packages in Acquisitions.</p>'}</div>
- <div class="card"><h3>Rival lineups</h3><div class="row" style="gap:4px">${G.rivals.map((r,i)=>`<button class="sm ${UI.rv===i?'pri':''}" data-act="rv" data-i="${i}">${r.ab}</button>`).join('')}</div>
+  <button class="sm ghost" data-act="unair" data-id="${s.id}" title="Back to the shelf, not cancelled">Take off air</button>
+  ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel</button>`:''}</div></td></tr>`};
+ return `<div class="card"><h3>Everything on the air (${rows.length})</h3><p class="tiny dim">In schedule order: primetime Sunday to Saturday, then weekday slots. "Take off air" puts a show back on the shelf; "Cancel" ends it for good.</p>
+ ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Airs</th><th>Last week</th><th>Episodes</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`:'<p class="dim">Nothing on the air yet.</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Movie vault (${vault.length})</h3><p class="tiny dim">TV movies that have already aired. Repeat one to fill a hole, or turn a hit into a series.</p>
+ ${vault.length?`<div class="chips">${vault.map(s=>{const a=slotAdvice(s,1,true)[0];const r=s.tvmRes||s.last;return `<div class="chip">${gdot(s.g)}<div style="flex:1;min-width:0"><a href="#" data-act="show" data-id="${s.id}"><b>${esc(s.title)}</b></a><div class="tiny dim">${kindLabel(s)}${r?` · drew ${f1(r.rating)}`:''}</div></div>${a?`<button class="sm" data-act="place" data-id="${s.id}" data-n="${a.n}" data-c="${a.c}" title="${slotName(a)}">Repeat ${slotName(a)}</button>`:''}${!s.spun?`<button class="sm ${r?.rel>0.22?'pri':''}" data-act="show" data-id="${s.id}">Make it a series?</button>`:''}</div>`}).join('')}</div>`:'<p class="small dim">No aired movies yet.</p>'}</div>`;
+}
+function schedRivals(){
+ const rv=G.rivals[UI.rv];
+ return `<div class="g2"><div class="card"><h3>Rival lineups</h3><div class="row" style="gap:4px">${G.rivals.map((r,i)=>`<button class="sm ${UI.rv===i?'pri':''}" data-act="rv" data-i="${i}">${r.ab}</button>`).join('')}</div>
  <div class="scroll"><table style="margin-top:8px"><thead><tr><th>Night</th><th>8 PM</th><th>9 PM</th><th>10 PM</th></tr></thead><tbody>${rv.grid.map((row,n)=>`<tr><td><b>${NIGHTS[n]}</b></td>${row.map(x=>`<td class="small">${gdot(x.g)}${esc(x.title)}<div class="tiny dim">strength ${Math.round(x.pull)}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
  <div class="card"><h3>Sweeps tracker</h3>${G.sweepsLog.length?G.sweepsLog.slice(-8).map(x=>`<div class="row small"><span style="width:120px">${x.n} ${x.y}</span><div class="sp">${bar(x.d/Math.max(...G.sweepsLog.map(y=>y.d),0.1),'var(--acc)')}</div><span style="width:80px;text-align:right">${f1(x.d)} <span class="${x.ch>=0?'good':'bad'}">${x.ch>=0?'▲':'▼'}${Math.abs(Math.round(x.ch*100))}%</span></span></div>`).join(''):'<p class="dim">No sweeps completed yet. Sweeps run in February, May, July and November.</p>'}
- <p class="small dim">During sweeps, stunt episodes and two-hour TV movie events pay off most: local ad rates and advertiser renewals are set by these four weeks.</p></div></div>`;
-};
-
+ <p class="small dim">During sweeps, stunt episodes and two-hour TV movie events pay off most: local ad rates and advertiser renewals are set by these four weeks. Stunt buttons are in "Everything on the air".</p></div></div>`;
+}
 // ================= TAB: ACQUISITIONS =================
 TABV.acq=()=>{
  const owned=G.props.filter(p=>p.optioned);const slush=G.props.filter(p=>!p.optioned);
@@ -336,7 +375,7 @@ TABV.inbox=()=>`<div class="g2"><div class="card ${G.decisions.length?'hot':''}"
 // ================= GUIDANCE =================
 const TIPS={
  desk:'This is your home base. Work down the <b>What to do next</b> list, then press <b>Next week</b>. Ratings and money update every week.',
- sched:'Click any slot to put a show there. Empty slots are fine: local stations fill them. Shows on the same night pass viewers along, so put a new show right after a strong one. The weekday strips below are for talk, news, game shows and reruns.',
+ sched:'Start with "Needs a slot": every finished show waits there with its best open slot. "Put it there" and "Fill open slots for me" only use empty slots, so nothing gets bumped. Click a grid slot to see what airs there or swap. The coloured edge on each show tells you how it\'s doing.',
  acq:'Buy rights to books, plays and formats. A <b>blind auction</b> is one secret bid; an <b>open auction</b> is live rounds. Cheaper: send an exec to the slush pile for unknown material. When you own something, press <b>Develop</b>.',
  dev:'Order a brand-new show: choose genre, premise, tone, budget and a writer, then <b>Issue the mandate</b>. Pitches come back in a few weeks. Pick one, cast it, shoot the pilot, read the test, then order it to series. It lands on your shelf, ready to schedule.',
  talent:'Scouts find unknown actors and hosts. Screen-test them to see their real talent, then sign a cheap holding deal so rivals can\'t grab them. Your roster shows morale and contract length.',
@@ -413,30 +452,39 @@ function projShow(p){
 }
 function mandShow(){const M=UI.mand;return projShow({fmt:M.fmt==='series'?'series':'tvm',g:M.g,script:0.55,broad:M.tone==='broad'?0.7:M.tone==='soapy'?0.6:0.4,youth:GEN[M.g]?.youth,edge:(GEN[M.g]?.edge||20)+(M.tone==='prestige'?12:M.tone==='soapy'?8:-6),rep:30,buzz:0.15,cast:{},tvmType:M.tvmType,tone:M.tone})}
 const HOUR_L=['8 PM','9 PM','10 PM'];
-function slotAdvice(s,max=3){
- const len=GEN[s.g]?.len||2;const g=GEN[s.g];const clr=Math.max(clearance(),0.3);const out=[];
- const starts=len>=4?[0,2]:len===2?[0,2,4]:[0,1,2,3,4,5];
+function slotOcc(s,n,c){const len=GEN[s.g]?.len||2;return [...new Set(G.sched[n].slice(c,c+len).filter(x=>x&&x!==s.id))].map(S).filter(Boolean)}
+function slotEst(s,n,c){
+ const g=GEN[s.g];const clr=Math.max(clearance(),0.3);
  const fam={com:'comedy',dra:'drama',mov:'movie',soap:'soap',sci:'sci-fi',real:'reality'};
+ const occ=slotOcc(s,n,c);
+ const h=c>>1;const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
+ const isNew=s.id==='_proj'?true:s.kind==='synd'?false:s.aired<s.eps;
+ let p=showPull({...s,_new:isNew},c);
+ const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
+ p=p+(prevP-p)*0.32*(same?1:0.55);
+ const rv=G.rivals.map(r=>r.grid[n][h].pull);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
+ const rating=compete(p,rv,hut).rating*clr;
+ const why=[];
+ if(prev&&prevP>45)why.push(`follows your ${prev.last?.rel>0.27?'hit ':''}"${esc(prev.title)}"${same?`, which hands it a ${fam[g.fam]||''} audience`:''}`);
+ const weak=rv.indexOf(Math.min(...rv));if(rv[weak]<52)why.push(`${G.rivals[weak].ab}'s "${esc(G.rivals[weak].grid[n][h].title)}" is weak here`);
+ else if(Math.min(...rv)>66)why.push('tough competition from all three rivals');
+ if(g?.best?.includes(h))why.push(`${HOUR_L[h]} is the natural hour for a ${g.n.toLowerCase()}`);
+ if(h===2&&s.edge>50)why.push('edgy shows play best at 10 PM');
+ if(h===0&&s.edge>55&&G.year<2000)why.push('a bit racy for 8 PM');
+ if(NIGHT_HUT[n]>=1.04)why.push('big-audience night');
+ return {n,c,rating,why,occ};
+}
+// Real shows: only suggest OPEN slots, so "Put it there" never bumps anything.
+// Development projections may also mention weak shows they could replace.
+function slotAdvice(s,max=3,openOnly=s.id!=='_proj'){
+ const len=GEN[s.g]?.len||2;const out=[];
+ const starts=len>=4?[0,2]:len===2?[0,2,4]:[0,1,2,3,4,5];
  for(let n=0;n<7;n++)for(const c of starts){
   if(c+len>6)continue;
-  const occ=[...new Set(G.sched[n].slice(c,c+len).filter(x=>x&&x!==s.id))].map(S).filter(Boolean);
-  const strongOcc=occ.find(o=>o.status==='air'&&(!o.last||o.last.rel==null||o.last.rel>0.15||o.kind==='movie'&&!o.last));
-  if(strongOcc)continue;
-  const h=c>>1;const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
-  let p=showPull({...s,_new:true},c);
-  const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
-  p=p+(prevP-p)*0.32*(same?1:0.55);
-  const rv=G.rivals.map(r=>r.grid[n][h].pull);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
-  const rating=compete(p,rv,hut).rating*clr;
-  const why=[];
-  if(prev&&prevP>45)why.push(`follows your ${prev.last?.rel>0.27?'hit ':''}"${esc(prev.title)}"${same?`, which hands it a ${fam[g.fam]||''} audience`:''}`);
-  const weak=rv.indexOf(Math.min(...rv));if(rv[weak]<52)why.push(`${G.rivals[weak].ab}'s "${esc(G.rivals[weak].grid[n][h].title)}" is weak here`);
-  else if(Math.min(...rv)>66)why.push('tough competition from all three rivals');
-  if(g?.best?.includes(h))why.push(`${HOUR_L[h]} is the natural hour for a ${g.n.toLowerCase()}`);
-  if(h===2&&s.edge>50)why.push('edgy shows play best at 10 PM');
-  if(h===0&&s.edge>55&&G.year<2000)why.push('a bit racy for 8 PM');
-  if(NIGHT_HUT[n]>=1.04)why.push('big-audience night');
-  out.push({n,c,rating,why,occ});
+  const occ=slotOcc(s,n,c);
+  if(openOnly&&occ.length)continue;
+  if(occ.find(o=>o.status==='air'&&(!o.last||o.last.rel==null||o.last.rel>0.15||o.kind==='movie'&&!o.last)))continue;
+  out.push(slotEst(s,n,c));
  }
  out.sort((a,b)=>b.rating-a.rating);
  const pickd=[];for(const o of out){if(pickd.some(x=>x.n===o.n&&Math.abs(x.c-o.c)<2))continue;pickd.push(o);if(pickd.length>=max)break}
@@ -444,7 +492,7 @@ function slotAdvice(s,max=3){
 }
 const slotName=o=>`${NIGHTS[o.n]} ${CELLS[o.c]}`;
 function adviceHTML(s,opts={}){
- const A=slotAdvice(s,opts.max||3);if(!A.length)return '<p class="small dim">Your primetime grid is full of shows that are working. Something would have to move.</p>';
+ const A=slotAdvice(s,opts.max||3);if(!A.length)return s.id==='_proj'?'<p class="small dim">Your primetime grid is full of shows that are working. Something would have to move.</p>':'<p class="small dim">No open slot fits it right now. Take a weak show off the air first, or click a slot on the Schedule grid to swap.</p>';
  return `<ul class="slots">${A.map((o,i)=>`<li><b>${slotName(o)}</b> <span class="tiny dim">est. ${f1(o.rating)} rating</span>${o.occ.length?` <span class="pill">replaces ${esc(o.occ.map(x=>x.title).join(', '))}</span>`:''}<div class="tiny">${o.why.length?o.why.slice(0,2).join('; '):'open slot, average competition'}</div>${opts.place&&s.id!=='_proj'?`<button class="sm ${i===0?'pri':''}" data-act="place" data-id="${s.id}" data-n="${o.n}" data-c="${o.c}">Put it here</button>`:''}</li>`).join('')}</ul>`;
 }
 function dpAdvice(fmt){
