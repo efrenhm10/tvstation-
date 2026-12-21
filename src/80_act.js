@@ -34,6 +34,7 @@ const ACT={
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
  report:()=>openM('report'),
+ tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
  writeoff:d=>{const t=T(d.id);const s=t.showId&&S(t.showId);fire(t);if(s){s.buzz=clamp(s.buzz-0.03);press('The Coast Wire',`${t.name} written off "${s.title}"`)}toast(`${t.name} has been written off`);save();UI.modal?renderModal():render()},
  promote:d=>{const p=PJ(d.id);const a=p.cast[d.r];if(!a)return;p.cast[d.r]=p.cast[d.to]||null;p.cast[d.to]=a;if(!p.cast[d.r])delete p.cast[d.r];p.chemRead=null;UI.modal.role=d.r;toast(`${T(a).name} is now ${ROLE_N[d.to].toLowerCase()}`);save();renderModal()},

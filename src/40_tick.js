@@ -257,7 +257,9 @@ function tickShows(res){
    const o=s.last;
    press('Broadcast Ledger',`"${s.title}" draws a ${f1(o.rating)} rating${o.rel>0.27?', a sweeps triumph':''} for ${G.net.name}`);
    if(s.tvmType==='truecrime'&&G.prestige>5)G.prestige-=1;
+   if(!s.tvmRes)s.tvmRes={rating:o.rating,demo:o.demo,share:o.share,rel:o.rel};
    if(s.backdoor&&!s.bdAsked){s.bdAsked=1;decide('backdoor',{s:s.id,demo:o.demo,share:o.share,rel:o.rel})}
+   else if(!s.backdoor&&!s.spun&&!s.soAsked&&(o.rel??0)>0.22&&s.tvmType!=='musical'){s.soAsked=1;decide('spinoff',{s:s.id,demo:o.demo,share:o.share,rel:o.rel})}
   }
   if(s.license&&s.license<=G.t&&s.status!=='done'){unschedule(s.id);for(const k in G.dp)if(G.dp[k]===s.id)G.dp[k]=null;s.status='done';mail('Acquisitions',`License expired: ${s.title}`,'The syndication rights have run out.')}
   if(s.kind==='movie'&&s.aired>=s.eps&&!s.vaultNote){s.vaultNote=1;mail('Programming',`${s.title}: every film has aired`,'From here on we are airing repeats of the package. Ratings will sag.')}
