@@ -109,6 +109,7 @@ function render(){
  renderGame();
  if(G.over&&!UI.modal)UI.modal={t:'over'};
  if(UI.pendingModal&&!UI.modal){UI.modal={t:UI.pendingModal};UI.pendingModal=null}
+ if(!UI.modal&&!UI.auto&&G.repQ?.length&&!G.over){const r=G.repQ.shift();UI.modal={t:r.k,...r};try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
  renderModal();
 }
 
@@ -467,7 +468,7 @@ function teamRec(s){
  let rec;
  const rel=st.rel??0;const hit=rel>0.25||st.pw>0.35*ci;const good=rel>0.17||st.pw>0;
  if(st.n<3&&!talk){rec='wait';why.push('Too early to judge: fewer than three airings so far.')}
- else if(hit){rec='full';why.push(rel>0.25?`A genuine hit: ${pct(st.share)} share, ${f1(st.d)} in 18–49.`:`A money-maker: ${fm(st.pw)} profit a week.`)}
+ else if(hit){rec='full';why.push(rel>0.25?`A genuine hit: ${pct(st.share)} share, ${f1(st.d)} in 18–49.`:`A money-maker: ${fm(st.pw)} profit a week.`);if(st.pw<0)why.push(clearance()<0.9?`Still loses ${fm(-st.pw)} a week: the audience is big, but only ${pct(clearance())} of the country can see it yet. It pays off as you add stations.`:`Still loses ${fm(-st.pw)} a week. Expensive to make: consider a cheaper renewal or selling it into syndication later.`)}
  else if(good&&s.season>=7&&(st.trend??0)<-0.08){rec='final';why.push('Still profitable but aging and slipping. A short final season sends it off with a farewell bump.')}
  else if(good){rec='renew';why.push(st.pw>0?`Pays its way: ${fm(st.pw)} profit a week.`:'Solid audience for the slot.')}
  else if(!talk&&clearance()<0.75&&st.pw>-0.12*ci&&rel>=lineupMedian()&&rel>0.09){rec='short';why.push(`One of your better performers. While the network is still growing its reach, keeping your strongest shows beats starting over with an empty slot.`)}
@@ -482,6 +483,9 @@ function teamRec(s){
  if(!talk&&lead)for(const t of ppl.slice(1))if(val(t)>val(lead)+0.12)cast.push([`${esc(t.name)} is outshining the lead, ${esc(lead.name)}. Consider making them the lead.`,`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">Make ${esc(t.name.split(' ')[0])} lead</button>`]);
  for(const [a,b] of pairs(ppl))if(chem(a,b)<-0.3){const out=a.fame<b.fame?a:b;cast.push([`${esc(a.name)} and ${esc(b.name)} clash on screen and off.`,talk?`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${out.id}">Replace ${esc(out.name.split(' ')[0])}</button>`:`<button class="sm ghost" data-act="writeoff" data-id="${out.id}">Write ${esc(out.name.split(' ')[0])} off</button>`]);break}
  for(const t of ppl)if(t.morale<0.38)cast.push([`${esc(t.name)} is unhappy (morale ${pct(t.morale)}) and could walk or leak to the press.`,`<button class="sm" data-act="raise" data-id="${t.id}">Give a 20% raise (${fm(t.pay*0.2)}/wk)</button>`]);
+ if(!talk&&(s.kind==='scripted'||s.kind==='unscripted')){const w=T(s.writerId);
+  if(!w)cast.push(['The show has no showrunner, so quality slips every week.',`<button class="sm pri" data-act="srun" data-id="${s.id}">Hire a showrunner</button>`]);
+  else if(w.morale<0.35||(w.known.skill&&w.skill<0.5&&(['cancel','short'].includes(rec)||(st.trend??0)<-0.1))||(st.trend??0)<-0.2)cast.push([`Showrunner ${esc(w.name)} ${w.morale<0.35?`is burned out (morale ${pct(w.morale)})`:w.known.skill&&w.skill<0.5?'is not a strong writer':'has lost the thread'}. A new showrunner could turn it around.`,`<button class="sm" data-act="srun" data-id="${s.id}">Replace showrunner</button>`]);}
  for(const t of ppl)if(t.contract>0&&t.contract<=10)cast.push([`${esc(t.name)}'s contract ends in ${t.contract} weeks.`,'']);
  if(talk&&ppl.length&&avg(ppl.map(val))<0.45&&rec!=='full')cast.push(['The hosts are not connecting. A stronger host could turn this around.',`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${ppl[0].id}">Replace ${esc(ppl[0].name.split(' ')[0])}</button>`]);
  const L={wait:'Keep watching',full:'Renew: full season',renew:'Renew',final:'Renew: final season',short:'Renew: short order',cancel:'Cancel'};

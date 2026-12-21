@@ -30,7 +30,7 @@ const ACT={
   UI.tab='desk';save();render();scrollTo(0,0)},
  load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));migrate();render()}catch(e){toast('Could not load the save')}},
  newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
- tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
+ tab:d=>{if(UI.modal&&['monthly','annual','report'].includes(UI.modal.t)){UI.modal=null;$('modal').classList.remove('on')}UI.tab=d.t;render();scrollTo(0,0)},
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
  report:()=>openM('report'),
@@ -48,7 +48,7 @@ const ACT={
  adv:d=>{
   const before=G.decisions.length;let k=0;
   const max=d.n==='ms'?30:+d.n;
-  while(k<max){advanceWeek();k++;if(G.over||G.decisions.some(x=>x.block)||UI.pendingModal)break;if(k<max&&G.decisions.length>before)break;if(d.n==='ms'&&MILESTONES.some(m=>m[0]===G.week))break}
+  while(k<max){advanceWeek();k++;if(G.over||G.decisions.some(x=>x.block)||UI.pendingModal||G.repQ?.length)break;if(k<max&&G.decisions.length>before)break;if(d.n==='ms'&&MILESTONES.some(m=>m[0]===G.week))break}
   save();render();
   if(k>1)toast(`Advanced ${k} weeks`);
  },
@@ -159,6 +159,15 @@ const ACT={
   const free=f.dp&&Object.keys(DP).find(k=>DP[k].slot===f.dp&&!G.dp[k]);
   if(free){G.dp[free]=s.id;s.status='air'}
   press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(free?`"${s.title}" is on the air at ${DP[free].time}`:f.dp?`"${s.title}" is ready. All ${SLOT_N[f.dp]} slots are full: swap it in from News & talk or the Schedule tab`:`"${s.title}" is on the shelf; schedule it in primetime`)},
+ srun:d=>{if(UI.modal&&['renewals','report','monthly','show','annual'].includes(UI.modal.t))UI.returnTo={...UI.modal};openM('srun',{id:d.id})},
+ srpick:d=>{const s=S(d.id),w=T(d.t);const r=offerAccept(w,{fmt:'series',declined:s.srDeclined||(s.srDeclined={})});if(r==='declined'){toast(`${w.name} passes on the job`);renderModal();return}if(r!==true){toast(r);return}
+  const fee=mandFee(w);if(!spend(fee))return;
+  const old=T(s.writerId);if(old){fire(old);press('Broadcast Ledger',`${G.net.name} replaces showrunner ${old.name} on "${s.title}" with ${w.name}`);for(const id of s.cast){const t=T(id);if(t)t.morale=clamp(t.morale-(old.morale>0.6?0.08:0.02))}if(s.author)s.author.happy=clamp((s.author.happy??0.5)+(w.temper==='Auteur'?0.1:-0.12))}
+  if(w.net!=='P')w.pay=askPay(w);w.net='P';w.deal='series';w.showId=s.id;w.contract=104;w.known.skill=true;w.morale=0.8;s.writerId=w.id;
+  const target=clamp(w.skill*0.8+0.12);s.q=clamp(s.q*0.6+target*0.4+(w.temper==='Auteur'?0.04:w.temper==='Perfectionist'?0.03:0));s.buzz=clamp(s.buzz-0.02);
+  if(w.temper==='Pragmatist')s.costMult*=0.92;if(w.temper==='Perfectionist')s.costMult*=1.1;if(w.temper==='Crowdpleaser')s.broad=clamp(s.broad+0.08);if(w.temper==='Auteur')s.broad=clamp(s.broad-0.04);
+  mail('Head of Programming',`New showrunner on "${s.title}"`,`${esc(w.name)} (${esc(w.temper)}) takes over${old?' from '+esc(old.name):''}. Writing talent: ${stars(w.skill)}. Expect the show to move toward that level over the coming episodes.`);
+  toast(`${w.name} now runs "${s.title}"`);save();closeM()},
  replhost:d=>{if(UI.modal&&['renewals','report'].includes(UI.modal.t))UI.returnTo=UI.modal.t;openM('host',{id:d.id,h:d.h})},
  addhost:d=>openM('host',{id:d.id,h:null}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}

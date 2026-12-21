@@ -195,17 +195,17 @@ function simulateWeek(){
  res.avgShare=res.cells?res.shareSum/res.cells:0;
  res.bc=1-era('other');res.avgRel=res.avgShare/res.bc;
  res.fin={rev,cost,revUp,revSc,revDay,streamRev,costProg,costDay,overhead,holding,staff,news,affComp,promo,streamCost,mgUsed,D,avgRating,clr};
- G.hist.push({t:G.t,y:G.year,w:G.week,rev,cost,demo:D,rating:avgRating,clr,cash:G.cash});
+ G.hist.push({t:G.t,y:G.year,w:G.week,rev,cost,demo:D,rating:avgRating,clr,cash:G.cash,b:G.board});
  if(G.hist.length>260)G.hist.shift();
  // record per show
  for(const id in res.shows){
   const s=S(id),o=res.shows[id];
   s.last={...o,t:G.t,isNew:s._new};
-  s.hist.push({t:G.t,r:o.rating,d:o.demo});if(s.hist.length>60)s.hist.shift();
+  s.hist.push({t:G.t,r:o.rating,d:o.demo,p:o.rev-o.cost});if(s.hist.length>60)s.hist.shift();
   s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;ssAdd(s,o);
   s.peak=Math.max(s.peak,o.rating);
  }
- for(const k in res.dp){const o=res.dp[k],s=S(o.id);s.last={...o,t:G.t,dp:k,isNew:true};s.hist.push({t:G.t,r:o.rating,d:o.demo});if(s.hist.length>60)s.hist.shift();s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;ssAdd(s,o);s.peak=Math.max(s.peak,o.rating)}
+ for(const k in res.dp){const o=res.dp[k],s=S(o.id);s.last={...o,t:G.t,dp:k,isNew:true};s.hist.push({t:G.t,r:o.rating,d:o.demo,p:o.rev-o.cost});if(s.hist.length>60)s.hist.shift();s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;ssAdd(s,o);s.peak=Math.max(s.peak,o.rating)}
  // rival rows for ticker
  res.rivalAvg=res.rivals.map(a=>avg(a));
  G.last=res;

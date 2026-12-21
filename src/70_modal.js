@@ -1,7 +1,7 @@
 // ================= MODALS =================
 const MOD={};
 function openM(t,args={}){UI.modal={t,...args};renderModal()}
-function closeM(){const back=UI.returnTo;UI.returnTo=null;if(back){UI.modal={t:back};renderModal();render();return}UI.modal=null;$('modal').classList.remove('on');render()}
+function closeM(){const back=UI.returnTo;UI.returnTo=null;if(back){UI.modal=typeof back==='string'?{t:back}:back;render();return}UI.modal=null;$('modal').classList.remove('on');render()}
 function renderModal(){
  const m=UI.modal;const el=$('modal');
  if(!m||!G||!MOD[m.t]){el.classList.remove('on');return}
@@ -70,19 +70,47 @@ function castPool(p,role,pool){
  if(pool==='roster')return base.filter(t=>(t.net==='P'&&(!t.showId||p.fmt!=='series'))||t.net==='scout');
  return [];
 }
+const COMEDY_G=['famcom','workcom','anim'],DRAMA_G=['cop','med','legal','scifi','soap','teen','tvm'];
+function castFit(p,role,t){
+ const why=[];const cast=Object.entries(p.cast).filter(([r,id])=>id&&r!==role).map(([r,id])=>T(id)).filter(Boolean);
+ const com=COMEDY_G.includes(p.g);const tape=p.tape?.[t.id];
+ let tal=t.known.skill?(role==='host'?t.warmth*0.5+t.comedy*0.5:com?t.skill*0.5+t.comedy*0.5:t.skill):tape??0.42;
+ let v=tal;
+ if(t.known.skill||tape!=null){if(tal>0.72)why.push(role==='host'?'Natural host':com?'Great comic actor':'Strong actor')}else why.push('Talent unknown: a gamble');
+ const fw={lead:0.25,co:0.15,sup:0.08,host:0.2}[role]||0.1;v+=t.fame*fw;if(t.fame>0.7)why.push('Big name: advertisers will notice');
+ if(role!=='host'){
+  if(com&&['Sitcom veteran','Improv comic'].includes(t.style)){v+=0.08;why.push('Built for comedy')}
+  if(DRAMA_G.includes(p.g)&&['Method actor','Classically trained'].includes(t.style)){v+=0.06;why.push('Serious dramatic chops')}
+  if(['teen','soap'].includes(p.g)&&t.style==='Teen idol'){v+=0.08;why.push('Young viewers love them')}
+  const sc=cast.filter(c=>c.kind==='actor').map(c=>[c,styleCompat(t.style,c.style)]);
+  for(const [c,x] of sc){v+=x*0.3;if(x>=0.2)why.push(`Styles mesh with ${c.name.split(' ')[0]}`);if(x<=-0.25)why.push(`Clashing styles with ${c.name.split(' ')[0]}`)}
+  if((p.tone==='prestige'||p.propQ)&&(t.style==='Teen idol'||(t.fame>0.6&&t.skill<0.5&&t.known.skill))){v-=0.25;why.push(p.author?'The author would object':'The showrunner would object')}
+ }
+ for(const c of cast)if(t.grudges.includes(c.id)||c.grudges.includes(t.id)){v-=0.5;why.push(`Grudge with ${c.name.split(' ')[0]}`)}
+ if((p.sugg||[]).includes(t.id)){v+=0.06;why.unshift("Writer's pick")}
+ const cost=t.pay*(typeof t.net==='number'?1.4:1);if(role==='sup'&&cost>0.1*talentInf())v-=0.06;
+ return {v,why};
+}
+function castRecs(p,role){
+ const kind=role==='host'?['host','anchor']:['actor'];const used=Object.values(p.cast);
+ const pool=G.talent.filter(t=>kind.includes(t.kind)&&!used.includes(t.id)&&(t.net==='free'||t.net==='scout'||(t.net==='P'&&(!t.showId||p.fmt!=='series'))||(typeof t.net==='number'&&t.contract<=12)||(p.aud?.[role]||[]).includes(t.id))&&!p.declined?.[t.id]&&!(t.noncompete>0));
+ return pool.map(t=>({t,...castFit(p,role,t)})).sort((a,b)=>b.v-a.v).slice(0,3);
+}
 MOD.cast=m=>{
  const p=PJ(m.id);if(!p)return null;const roles=rolesFor(p);
  const role=m.role||roles.find(r=>!p.cast[r])||roles[0];const pool=m.pool||'alist';
  const list=castPool(p,role,pool);
  const lead=T(p.cast.lead),co=T(p.cast.co);
+ const recs=castRecs(p,role);const recIds=new Set(recs.map(r=>r.t.id));
  return `<h2>Casting: "${esc(p.title)}"</h2><p class="small dim">${p.fmt==='series'?'Series regulars sign multi-year deals.':'Movie stars who would never commit to a series will take a three-week TV-movie shoot.'} ${p.author?`Author ${esc(p.author.name)} is watching closely.`:''}</p>
  <div class="row" style="align-items:flex-start">${roles.map(r=>{const t=T(p.cast[r]);const up=t&&r!=='lead'&&r!=='host'&&roles.includes('lead')?[r==='sup'&&roles.includes('co')?['co','Make co-lead']:null,['lead','Make lead']].filter(Boolean):[];return `<div style="display:flex;flex-direction:column;gap:4px"><button class="opt ${r===role?'sel':''}" data-act="castrole" data-id="${p.id}" data-r="${r}">${t?tface(t,36):''}<span><b>${ROLE_N[r]}</b><br><span class="tiny">${t?esc(t.name):'Open'}</span></span></button>${up.map(([to,l])=>`<button class="sm" data-act="promote" data-id="${p.id}" data-r="${r}" data-to="${to}">↑ ${l}</button>`).join('')}</div>`}).join('')}</div>
  ${roles.includes('lead')&&Object.keys(p.cast).length>1?'<p class="tiny dim">Promoting someone swaps them with whoever holds that role. The lead counts most toward the show\'s appeal.</p>':''}
  ${lead&&co?`<p class="small">${p.chemRead!=null?`Chemistry read: <b class="${p.chemRead>0.2?'good':p.chemRead<-0.2?'bad':''}">${p.chemRead>0.45?'Electric':p.chemRead>0.2?'Natural rapport':p.chemRead>-0.2?'Neutral':p.chemRead>-0.5?'Awkward':'Openly hostile'}</b>`:''} <button class="sm" data-act="chemread" data-id="${p.id}">Run a chemistry read (${fm(0.03*costInf())})</button></p>
  ${p.chemRead!=null?`<div class="meter" style="max-width:360px"><i style="left:calc(${Math.round((p.chemRead+1)*50)}% - 2px)"></i></div>`:''}`:''}
+ ${recs.length?`<div class="hint"><b>Recommended for ${ROLE_N[role].toLowerCase()}</b> <span class="tiny dim">from your casting director, across every pool</span><div class="pick" style="margin-top:6px">${recs.map(({t,why})=>`<button class="opt" data-act="castpick" data-id="${p.id}" data-r="${role}" data-t="${t.id}">${tface(t,40)}<span><b>${esc(t.name)}</b> <span class="pill">${typeof t.net==='number'?'Poach from '+G.rivals[t.net].ab:t.net==='P'||t.net==='scout'?'Yours':t.tier==='A'?'A-list':'Free agent'}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch)} · fame ${stars(t.fame)} · ${fm(t.pay*(typeof t.net==='number'?1.4:1))}/ep</span><br><span class="tiny">${why.slice(0,3).join(' · ')||'Solid choice'}</span></span></button>`).join('')}</div></div>`:''}
  <div class="row" style="gap:4px;margin-top:10px">${[['alist','A-list offers'],['aud','Open auditions'],['poach','Poach expiring rivals'],['roster','Your roster & prospects']].map(([k,n])=>`<button class="sm ${pool===k?'pri':''}" data-act="castpool" data-id="${p.id}" data-r="${role}" data-p="${k}">${n}</button>`).join('')}
  ${pool==='aud'?`<button class="sm" data-act="audition" data-id="${p.id}" data-r="${role}">Hold auditions (${fm(0.03*costInf())})</button>`:''}</div>
- <div class="pick" style="margin-top:8px">${list.map(t=>{const tape=p.tape?.[t.id];return `<button class="opt" data-act="castpick" data-id="${p.id}" data-r="${role}" data-t="${t.id}">${tface(t,40)}<span><b>${esc(t.name)}</b> ${p.declined?.[t.id]?'<span class="pill">declined</span>':''}<br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch)} · age ${t.age} · fame ${stars(t.fame)}<br>${t.known.skill?`${role==='host'?'Hosting':'Acting'} ${stars(role==='host'?t.warmth*0.5+t.comedy*0.5:t.skill)} · comedy ${stars(t.comedy)}`:tape!=null?`Audition tape ${stars(tape)}`:'Unknown talent'} · ${fm(t.pay*(typeof t.net==='number'?1.4:1))}/ep${typeof t.net==='number'?` · ${G.rivals[t.net].ab}`:''}${t.grudges.some(g=>Object.values(p.cast).includes(g))?' · <span class="bad">grudge with your cast</span>':''}</span></span></button>`}).join('')||`<p class="dim">${pool==='aud'?'Hold auditions to see unknown hopefuls.':'Nobody available here.'}</p>`}</div>`;
+ <div class="pick" style="margin-top:8px">${list.map(t=>{const tape=p.tape?.[t.id];return `<button class="opt" data-act="castpick" data-id="${p.id}" data-r="${role}" data-t="${t.id}">${tface(t,40)}<span><b>${esc(t.name)}</b> ${recIds.has(t.id)?'<span class="pill" style="border-color:var(--good)">Recommended</span> ':''}${p.declined?.[t.id]?'<span class="pill">declined</span>':''}<br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch)} · age ${t.age} · fame ${stars(t.fame)}<br>${t.known.skill?`${role==='host'?'Hosting':'Acting'} ${stars(role==='host'?t.warmth*0.5+t.comedy*0.5:t.skill)} · comedy ${stars(t.comedy)}`:tape!=null?`Audition tape ${stars(tape)}`:'Unknown talent'} · ${fm(t.pay*(typeof t.net==='number'?1.4:1))}/ep${typeof t.net==='number'?` · ${G.rivals[t.net].ab}`:''}${t.grudges.some(g=>Object.values(p.cast).includes(g))?' · <span class="bad">grudge with your cast</span>':''}</span></span></button>`}).join('')||`<p class="dim">${pool==='aud'?'Hold auditions to see unknown hopefuls.':'Nobody available here.'}</p>`}</div>`;
 };
 MOD.test=m=>{
  const p=PJ(m.id);if(!p||!p.test)return null;const sc=p.test.sc;
@@ -134,7 +162,7 @@ MOD.show=m=>{
   return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span>${isCast&&i>0?`<span class="row" style="gap:4px">${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button></span>`:''}</div>`}).join('')}</div>
  ${s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'?'<p class="tiny dim">Promoting swaps billing with whoever holds that spot. The new lead gets a 15% raise and a morale boost; the demoted star may sulk, especially with a big ego.</p>':''}`:''}
  ${s.status==='ready'&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='synd'?`<h4>Best time slots</h4>${adviceHTML(s,{place:true})}`:''}
- ${s.writerId&&T(s.writerId)?`<p class="small">Showrunner: ${esc(T(s.writerId).name)} (${esc(T(s.writerId).temper)}, morale ${pct(T(s.writerId).morale)})</p>`:''}`;
+ ${s.kind==='scripted'||s.kind==='unscripted'||s.kind==='tvm'?`<div class="row small" style="margin-top:8px"><span class="sp">${s.writerId&&T(s.writerId)?`Showrunner: <a href="#" data-act="tprof" data-id="${s.writerId}">${esc(T(s.writerId).name)}</a> (${esc(T(s.writerId).temper)}, writing ${T(s.writerId).known.skill?stars(T(s.writerId).skill):'?'}, morale ${pct(T(s.writerId).morale)})`:'<span class="warn">No showrunner. The writers\' room is drifting.</span>'}</span>${s.kind!=='tvm'&&s.status!=='cancelled'?`<button class="sm" data-act="srun" data-id="${s.id}">${s.writerId?'Replace showrunner':'Hire a showrunner'}</button>`:''}</div>`:''}`;
 };
 MOD.tdev=()=>{
  const d=UI.tdev;if(!d)return null;const f=FMT[d.fmt];
@@ -169,6 +197,7 @@ MOD.help=()=>{
  <h3>Settings</h3>
  <label for="o-diff">Difficulty</label><select id="o-diff" data-opt="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${(o.diff||'normal')===k?'selected':''}>${v.n}: ${v.d}</option>`).join('')}</select>
  <label class="chk"><input type="checkbox" data-opt="autoMemo" ${o.autoMemo?'checked':''}> Staff handle routine memos for me. Big decisions (holdouts, breaking news, rescues, renewals) still come to you.</label>
+ <label class="chk"><input type="checkbox" data-opt="monthly" ${o.monthly!==false?'checked':''}> Monthly report pop-up (the year-end report always appears)</label>
  <label class="chk"><input type="checkbox" data-opt="tips" ${tipsOn()?'checked':''}> Show a tip at the top of each tab</label>
  <h3 style="margin-top:16px">How to play, in six steps</h3>
  <ol class="small">
@@ -193,4 +222,88 @@ MOD.tprof=m=>{
  <h3>Work with ${esc(G.net.name)}</h3>${cr.length?`<ul class="small">${cr.map(c=>`<li>${c.txt}</li>`).join('')}</ul>`:'<p class="small dim">Nothing yet.</p>'}
  ${gr.length?`<h3>Grudges</h3><p class="small">Can't stand ${gr.map(g=>esc(g.name)).join(', ')}.</p>`:''}
  <p><button class="pri" data-act="close">Close</button></p>`;
+};
+// ================= MONTHLY & ANNUAL REPORTS =================
+function monthName(){const d=new Date(G.year,0,1+(G.week-1)*7-14);return d.toLocaleDateString('en-US',{month:'long',year:'numeric'})}
+function histRange(a,b){return G.hist.filter(h=>h.t>a&&h.t<=b)}
+function showMonth(s,a,b){const H=s.hist.filter(h=>h.t>a&&h.t<=b),P=s.hist.filter(h=>h.t>a-4&&h.t<=a);return {n:H.length,r:avg(H.map(h=>h.r)),d:avg(H.map(h=>h.d)),p:sum(H.map(h=>h.p||0)),pr:P.length?avg(P.map(h=>h.r)):null}}
+const delta=(a,b,fmt=f1,good=true)=>{if(b==null||!isFinite(b))return '';const v=String(fmt(Math.abs(a-b)));if(/^0(\.0)?%?$/.test(v))return '';const up=a>=b;return ` <span class="tiny ${up===good?'good':'bad'}">${up?'▲':'▼'} ${v}</span>`};
+const pdelta=(a,b)=>{if(!b||!isFinite(a/b))return '';const c=a/b-1;if(Math.abs(c)<0.03)return '';return ` <span class="tiny ${c>0?'good':'bad'}">${c>0?'▲':'▼'}${Math.round(Math.abs(c)*100)}%</span>`};
+function updatesNeeded(){
+ const U=[];
+ for(const [t,b] of nextSteps())U.push([t,b]);
+ for(const s of G.shows.filter(s=>s.status==='air'&&s.kind!=='synd'&&s.kind!=='movie')){const R=teamRec(s);
+  if(R.rec==='cancel'&&R.st.n>=4)U.push([`<b>${esc(s.title)}</b> is losing ${fm(-R.st.pw)} a week. Your team would cancel it.`,s.kind==='talk'||s.kind==='news'?'':`<button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel</button>`]);
+  for(const c of R.cast.slice(0,1))U.push([`<b>${esc(s.title)}:</b> ${c[0]}`,c[1]])}
+ if(G.makegood>5)U.push([`You owe advertisers ${Math.round(G.makegood)} free make-good spots because shows missed their ratings guarantee.`,'']);
+ return U;
+}
+MOD.monthly=m=>{
+ const a=m.a,b=m.b;const H=histRange(a,b),P=histRange(a-4,a);
+ const rev=sum(H.map(h=>h.rev)),cost=sum(H.map(h=>h.cost)),pr=rev-cost,ppr=P.length?sum(P.map(h=>h.rev-h.cost)):null;
+ const D=avg(H.map(h=>h.demo)),PD=P.length?avg(P.map(h=>h.demo)):null;
+ const c0=H[0]?.clr??clearance(),b0=H[0]?.b??G.board;
+ const shows=G.shows.filter(s=>s.status==='air'&&s.kind!=='synd'&&s.kind!=='movie').map(s=>[s,showMonth(s,a,b),teamRec(s)]).filter(x=>x[1].n);
+ shows.sort((x,y)=>y[1].p-x[1].p);
+ const best=shows[0],worst=shows.length>1?shows[shows.length-1]:null;
+ const tag=R=>R.rec==='cancel'?['Problem','bad']:['short','final','wait'].includes(R.rec)?['Watch','warn']:['On track','good'];
+ const U=updatesNeeded();
+ return `<h2>Monthly report: ${monthName()}</h2><p class="small dim">From your head of programming. Turn these off in Help if you prefer.</p>
+ <div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+ <div class="kpi"><span>Profit this month</span><b class="${pr>=0?'good':'bad'}">${fm(pr)}</b>${ppr!=null?`<span class="tiny dim">last month ${fm(ppr)}</span>`:''}</div>
+ <div class="kpi"><span>Revenue / costs</span><b>${fm(rev)}</b><span class="tiny dim">costs ${fm(cost)}</span></div>
+ <div class="kpi"><span>Avg 18–49 rating</span><b>${f1(D)}${delta(D,PD)}</b></div>
+ <div class="kpi"><span>Clearance</span><b>${pct(clearance())}${delta(clearance(),c0,v=>pct(v))}</b></div>
+ <div class="kpi"><span>Board confidence</span><b>${Math.round(G.board)}${delta(G.board,b0,v=>Math.round(v))}</b></div>
+ <div class="kpi"><span>Cash</span><b class="${G.cash<20?'bad':''}">${fm(G.cash)}</b></div></div>
+ ${best?`<p class="small" style="margin-top:10px"><b>Top earner:</b> ${esc(best[0].title)} (${fm(best[1].p)} this month)${worst&&worst[1].p<0?` · <b>Biggest drain:</b> ${esc(worst[0].title)} (${fm(worst[1].p)})`:''}</p>`:''}
+ <h3 style="margin-top:12px">How each show did</h3>
+ ${shows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th class="n">Rating</th><th class="n">18–49</th><th class="n">Month P&L</th><th>Status</th></tr></thead><tbody>${shows.map(([s,M,R])=>{const [l,c]=tag(R);return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${esc(showSlot(s))}</div></td><td class="n">${f1(M.r)}${pdelta(M.r,M.pr)}</td><td class="n">${f1(M.d)}</td><td class="n ${M.p>=0?'good':'bad'}">${fm(M.p)}</td><td><span class="verdict ${c}"><b>${l}</b></span><div class="tiny">${R.why[0]||''}</div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="dim">Nothing aired this month.</p>'}
+ <h3 style="margin-top:12px">Updates needed</h3>
+ ${U.length?`<ul class="upd">${U.slice(0,8).map(([t,bt])=>`<li><span class="sp">${t}</span>${bt||''}</li>`).join('')}</ul>`:'<p class="small">Nothing urgent. Keep it up.</p>'}
+ <div class="row" style="margin-top:12px"><button class="pri" data-act="close">Got it</button><button data-act="report">Full season report</button><label class="chk" style="margin:0 0 0 auto"><input type="checkbox" data-opt="monthly" ${G.opts?.monthly!==false?'checked':''}> Monthly reports</label></div>`;
+};
+MOD.annual=m=>{
+ const y=m.y;const fy=G.fy.find(f=>f.y===y)||G.fy[G.fy.length-1];if(!fy)return null;const prev=G.fy[G.fy.indexOf(fy)-1];
+ const H=G.hist.filter(h=>h.y===y);
+ const months=[];for(let i=0;i<H.length;i+=4){const c=H.slice(i,i+4);months.push(sum(c.map(h=>h.rev-h.cost)))}
+ const mx=Math.max(0.1,...months.map(Math.abs));
+ const chart=`<svg viewBox="0 0 ${months.length*24} 100" width="100%" height="110" preserveAspectRatio="none" aria-label="Profit by month">${months.map((v,i)=>`<rect x="${i*24+3}" y="${v>=0?50-v/mx*46:50}" width="18" height="${Math.max(1,Math.abs(v)/mx*46)}" fill="${v>=0?'var(--good)':'var(--bad)'}"/>`).join('')}<line x1="0" y1="50" x2="${months.length*24}" y2="50" stroke="var(--line)"/></svg>`;
+ const yShows=G.shows.map(s=>{const hh=s.hist.filter(h=>G.hist.some(g=>g.t===h.t&&g.y===y));return [s,hh.length,sum(hh.map(h=>h.p||0)),avg(hh.map(h=>h.r))]}).filter(x=>x[1]>=3);
+ yShows.sort((a,b)=>b[2]-a[2]);
+ const emY=fy.em!=null?fy.em-(prev?.em??0):null;
+ const bd=G.board-(fy.b0??G.board);
+ const pri=[];
+ if(clearance()<0.98)pri.push(`Grow your reach: ${pct(1-clearance())} of homes still can't watch you. Tour stations, and land a hit or launch news.`);
+ const empty=G.sched.flat().filter(x=>!x).length/2;if(empty>4)pri.push(`Fill ${empty} empty primetime hours. Order new shows in the Writers' room.`);
+ const freeDP=Object.keys(DP).filter(k=>!G.dp[k]).length;if(freeDP)pri.push(`${freeDP} weekday slots are empty. Talk shows are cheap and air five nights a week.`);
+ if(!G.news&&G.year>=1986)pri.push('Consider founding a news division: nothing wins over local stations faster.');
+ if(fy.profit<(fy.expect??0))pri.push(`Profit came in under the board's plan of ${fm(fy.expect)}. Cut money-losing shows and push ad revenue.`);
+ const hot=Object.keys(GEN).filter(g=>genAvail(g)&&!['synd','movie','mag'].includes(g)).sort((a,b)=>trend(b)-trend(a)).slice(0,3).map(g=>GEN[g].n.toLowerCase());
+ pri.push(`What audiences want right now: ${hot.join(', ')}. ${DECADES[decade()].d}`);
+ const orig=G.shows.filter(s=>s.status==='air'&&s.kind!=='synd'&&s.kind!=='movie');
+ return `<h2>Year in review: ${y}</h2><p class="small dim">${esc(G.net.name)} annual report to the president.</p>
+ <div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+ <div class="kpi"><span>Profit for the year</span><b class="${fy.profit>=0?'good':'bad'}">${fm(fy.profit)}</b><span class="tiny dim">${prev?'last year '+fm(prev.profit):'first year'}</span></div>
+ <div class="kpi"><span>Board's plan</span><b>${fy.expect!=null?fm(fy.expect):'—'}</b><span class="tiny ${fy.profit>=(fy.expect??-1e9)?'good':'bad'}">${fy.profit>=(fy.expect??-1e9)?'beat it':'missed it'}</span></div>
+ <div class="kpi"><span>Revenue / costs</span><b>${fm(fy.rev)}</b><span class="tiny dim">costs ${fm(fy.cost)}</span></div>
+ <div class="kpi"><span>Clearance</span><b>${pct(fy.clr)}</b><span class="tiny dim">${prev?'was '+pct(prev.clr):'started at 32%'}</span></div>
+ <div class="kpi"><span>Board confidence</span><b>${Math.round(G.board)}</b><span class="tiny ${bd>=0?'good':'bad'}">${bd>=0?'up':'down'} ${Math.abs(Math.round(bd))} this review</span></div>
+ <div class="kpi"><span>Avg 18–49</span><b>${f1(fy.demo)}</b><span class="tiny dim">${prev?'was '+f1(prev.demo):''}</span></div>
+ ${emY!=null?`<div class="kpi"><span>Emmys won</span><b>${emY}</b><span class="tiny dim">${G.emmys} all-time</span></div>`:''}
+ ${G.dividends?`<div class="kpi"><span>Paid to parent</span><b>${fm(G.dividends)}</b><span class="tiny dim">lifetime dividends</span></div>`:''}</div>
+ <h3 style="margin-top:14px">Profit by month</h3>${chart}
+ ${yShows.length?`<h3>Shows of the year</h3><div class="scroll"><table class="stack"><thead><tr><th>Show</th><th class="n">Avg rating</th><th class="n">Weeks aired</th><th class="n">Year profit</th></tr></thead><tbody>${yShows.slice(0,12).map(([s,n,p,r],i)=>`<tr><td>${gdot(s.g)}${esc(s.title)}${s.status==='cancelled'?' <span class="tiny dim">(cancelled)</span>':''}</td><td class="n">${f1(r)}</td><td class="n">${n}</td><td class="n ${p>=0?'good':'bad'}">${fm(p)}</td></tr>`).join('')}</tbody></table></div>`:''}
+ <h3 style="margin-top:14px">Your team's priorities for ${y+1}</h3><ul class="small">${pri.map(p=>`<li>${p}</li>`).join('')}</ul>
+ ${orig.length?`<details><summary><b>Detailed report on every show on the air (${orig.length})</b></summary>${orig.map(s=>reportCard(s)).join('')}</details>`:''}
+ <p style="margin-top:12px"><button class="pri" data-act="close">On to ${y+1}</button></p>`;
+};
+
+MOD.srun=m=>{
+ const s=S(m.id);if(!s)return null;const cur=T(s.writerId);
+ const ws=G.talent.filter(t=>t.kind==='writer'&&t.id!==s.writerId&&(t.net==='free'||(t.net==='P'&&!t.showId))).sort((a,b)=>(b.known.skill?b.skill:0.5)-(a.known.skill?a.skill:0.5)).slice(0,18);
+ return `<h2>${cur?'Replace':'Hire'} the showrunner: "${esc(s.title)}"</h2>
+ ${cur?`<p class="small">Current: <b>${esc(cur.name)}</b>, ${esc(cur.temper)} (${esc(TEMPERS[cur.temper])}). Writing ${cur.known.skill?stars(cur.skill):'?'}, morale ${pct(cur.morale)}, ${fm(cur.pay)}/wk.</p>`:'<p class="small warn">The show has no showrunner, so quality is slipping every week.</p>'}
+ <p class="small dim">A new showrunner shifts the show's quality toward their own talent over the next season. <b>Pragmatists</b> cut costs, <b>Perfectionists</b> polish but spend, <b>Crowdpleasers</b> broaden the appeal, <b>Auteurs</b> raise critical standing but fight notes. Firing a showrunner rattles the cast${s.author?' and the original author':''}.</p>
+ <div class="pick" style="grid-template-columns:minmax(0,1fr)">${ws.map(w=>`<button class="opt" data-act="srpick" data-id="${s.id}" data-t="${w.id}">${tface(w,40)}<span class="sp"><b>${esc(w.name)}</b> <span class="pill">${w.tier==='A'?'Star showrunner':w.tier==='U'?'Unproven':'Working writer'}</span>${w.net==='P'?' <span class="pill">under contract</span>':''}<br><span class="tiny dim">${esc(w.temper)} · writing ${w.known.skill?stars(w.skill):'unknown'} · ${fm(w.net==='P'?w.pay:askPay(w))}/wk · signing fee ${fm(mandFee(w))}${w.grudges.some(g=>s.cast.includes(g))?' · <span class="bad">grudge with the cast</span>':''}</span></span></button>`).join('')||'<p class="dim">No writers available right now.</p>'}</div>`;
 };

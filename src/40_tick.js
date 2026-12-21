@@ -246,6 +246,7 @@ function tickTalent(res){
 function tickShows(res){
  const cells=airedCells();
  for(const s of G.shows){
+  if(s.status==='air'&&(s.kind==='scripted'||s.kind==='unscripted')&&!s.writerId)s.q=clamp(s.q-0.004);
   if(s.last&&s.last.t===G.t){
    const target=clamp(0.12+(s.last.rel||0)*1.2+s.q*0.15);
    s.buzz=clamp(s.buzz+(target-s.buzz)*(G.player.style==='showman'?0.12:0.08));
@@ -312,7 +313,7 @@ function tickCalendar(res){
   press('Broadcast Ledger',`Fall season ${G.year} premieres; ${G.rivals.map(r=>r.ab).join(', ')} unveil new lineups`);
  }
  if(w===8||w===34)G.scatter=clamp(G.scatter+rnd(-0.15,0.15),0.75,1.35);
- if(w===52)boardReview();
+ if(w===52){boardReview();queueReport({k:'annual',y:G.year})}
  if(w%13===0)prune();
  if(w===45&&G.year%2===0)decide('breaking',{kind:G.year%4===0?'election':'midterm'});
 }
@@ -339,8 +340,9 @@ function emmys(){
  mail('Awards desk',`Emmy night: ${noms} nominations, ${wins} wins`,lines.length?lines.join('<br>'):(steal?'Cable and streaming dramas swept the major categories again. ':'')+'Nothing for us this year.');
  press('The Coast Wire',wins?`${G.net.name} takes home ${wins} Emmy${wins>1?'s':''}`:(steal>0.3?'Cable and streaming dominate the Emmys; broadcast shut out':`Emmys: ${pick(G.rivals).ab} dominates`));
 }
+function queueReport(r){if(!G.repQ)G.repQ=[];G.repQ=G.repQ.filter(x=>!(x.k==='monthly'&&r.k==='monthly'));G.repQ.push(r)}
 function boardReview(){
- const yrs=G.year-1985;const fy=G.yearFin;const profit=fy.rev-fy.cost;
+ const yrs=G.year-1985;const fy=G.yearFin;const profit=fy.rev-fy.cost;const b0=G.board;
  const plan=(-80+Math.min(yrs,8)*20)*costInf()*((1-era('other'))/0.85+0.25)/1.25;
  const lastP=G.fy.length?G.fy[G.fy.length-1].profit:-Infinity;
  const lastO=G.fy.length?G.fy[G.fy.length-1].other??era('other'):era('other');
@@ -351,7 +353,7 @@ function boardReview(){
  if(G.cash<0)d-=8;
  const hrs=G.sched.flat().filter(Boolean).length/2;if(G.year>=1986&&hrs<10){d-=(10-hrs)*1.2;mail('Board chair','We are a network, not a movie channel',`The board expects a real primetime schedule. We program only ${hrs} hours a week.`)}
  G.board=clamp(G.board+d,0,100);
- G.fy.push({y:G.year,other:era('other'),rev:fy.rev,cost:fy.cost,profit,clr:clearance(),board:G.board,prestige:G.prestige,demo:avg(G.hist.slice(-52).map(h=>h.demo))});
+ G.fy.push({b0,expect,em:G.emmys,pk:G.peabodys,y:G.year,other:era('other'),rev:fy.rev,cost:fy.cost,profit,clr:clearance(),board:G.board,prestige:G.prestige,demo:avg(G.hist.slice(-52).map(h=>h.demo))});
  const chair=G.flags.chair||(G.flags.chair=pick(FIRST)+' '+pick(LAST));
  mail('Board chair '+chair,`Annual review ${G.year}: confidence ${d>=0?'up':'down'} ${Math.abs(Math.round(d))}`,`Revenue ${fm(fy.rev)}, costs ${fm(fy.cost)}, ${profit>=0?'profit':'loss'} of ${fm(Math.abs(profit))} against a plan of ${fm(expect)}. Clearance is ${pct(clearance())}. Board confidence now ${Math.round(G.board)}/100. ${G.board<25?'<b>Several directors are asking whether you are the right person for this job.</b>':G.board>75?'The board is delighted.':''}`,G.board<25);
  G.yearFin={rev:0,cost:0};
@@ -450,6 +452,7 @@ function advanceWeek(){
  tickRandom(res);
  tickBoard(res);
  weeklyPress(res);
+ if(G.t%4===0&&G.week!==52&&G.opts?.monthly!==false&&G.hist.length>=2)queueReport({k:'monthly',a:G.t-4,b:G.t});
  if(G.strike&&G.strike.until===G.t){mail('Business affairs','The strike is over','Production resumes next week.');G.strike=null}
 }
 function weeklyPress(res){
