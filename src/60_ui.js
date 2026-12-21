@@ -198,7 +198,7 @@ TABV.sched=()=>{
  <div class="card"><h3>Shelf & on-air controls</h3>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
   const canStunt=sw&&s.status==='air'&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';
   const canSynd=s.owned&&!s.synd&&s.totalEps>=88;
-  return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td>${s.status==='air'?esc(showSlot(s)):'On the shelf'}</td><td>${s.kind==='synd'?'Library':s.kind==='tvm'?(s.aired>=s.eps?'Aired (repeat)':'Unaired'):`${s.aired}/${s.eps}${s.kind==='scripted'?' · S'+s.season:''}`}</td><td><div class="row" style="gap:4px">
+  return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td>${s.status==='air'?esc(showSlot(s)):(()=>{const a=s.kind==='synd'?null:slotAdvice(s,1)[0];return `On the shelf${a?`<div class="tiny">Best: ${slotName(a)}</div><button class="sm pri" data-act="place" data-id="${s.id}" data-n="${a.n}" data-c="${a.c}">Put it there</button>`:''}`})()}</td><td>${s.kind==='synd'?'Library':s.kind==='tvm'?(s.aired>=s.eps?'Aired (repeat)':'Unaired'):`${s.aired}/${s.eps}${s.kind==='scripted'?' · S'+s.season:''}`}</td><td><div class="row" style="gap:4px">
   ${(s.kind==='scripted'||s.kind==='unscripted')&&s.status==='air'?`<button class="sm" data-act="hold" data-id="${s.id}">${s.hold?'Resume new eps':'Hold new eps'}</button>`:''}
   ${canStunt?`<button class="sm pri" data-act="stunt" data-id="${s.id}" title="Big guest star, wedding or cliffhanger for next week">Sweeps stunt (${fm(0.4*costInf())})</button>`:''}
   ${canSynd?`<button class="sm" data-act="syndsell" data-id="${s.id}">Sell to syndication</button>`:''}
@@ -240,7 +240,7 @@ TABV.dev=()=>{
   if(st==='pitches')act=`<button class="sm pri" data-act="pitches" data-id="${p.id}">Hear the pitches</button>`;
   if(st==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);act=`<button class="sm" data-act="cast" data-id="${p.id}">Casting room</button>${done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot ${p.fmt==='series'?'pilot':'it'} (${fm(shootCost(p))})</button>`:''}`}
   if(st==='tested')act=`<button class="sm pri" data-act="test" data-id="${p.id}">Read the report</button>`;
-  return `<div class="pj"><span class="tiny">${gdot(p.srcG==='tvm'?'tvm':p.g)}${p.fmt==='series'?(GEN[p.g]?.n||''):p.fmt==='mini'?'Miniseries':p.fmt==='backdoor'?'Backdoor pilot':'TV movie'}</span><b>${esc(p.title||p.hook)}</b><div class="tiny dim">${p.until>G.t?`${p.until-G.t} wk left`:''} ${p.writerId?esc(T(p.writerId)?.name||''):''}</div><div class="row" style="gap:4px;margin-top:4px">${act}<button class="sm ghost" data-act="scrap" data-id="${p.id}">Scrap</button></div></div>`};
+  return `<div class="pj"><span class="tiny">${gdot(p.srcG==='tvm'?'tvm':p.g)}${p.fmt==='series'?(GEN[p.g]?.n||''):p.fmt==='mini'?'Miniseries':p.fmt==='backdoor'?'Backdoor pilot':'TV movie'}</span><b>${esc(p.title||p.hook)}</b><div class="tiny dim">${p.until>G.t?`${p.until-G.t} wk left`:''} ${p.writerId?esc(T(p.writerId)?.name||''):''}</div>${p.title&&st!=='writing'?(()=>{const a=slotAdvice(projShow(p),1)[0];return a?`<div class="tiny">Best slot: <b>${slotName(a)}</b></div>`:''})():''}<div class="row" style="gap:4px;margin-top:4px">${act}<button class="sm ghost" data-act="scrap" data-id="${p.id}">Scrap</button></div></div>`};
  return `<div class="card"><h3>The pitch & writers' room mandate</h3><p class="small dim">Spot a gap in the schedule and order a concept from scratch. Star showrunners are fast and reliable with big egos; unproven writers are cheap, slow and wildly unpredictable.</p>
  <div class="g3">
  <div><label for="m-g">Genre</label><select id="m-g" data-m="g">${gens.map(g=>`<option value="${g}" ${M.g===g?'selected':''}>${GEN[g].n} (trend ${stars(trend(g)/1.5)})</option>`).join('')}</select></div>
@@ -251,6 +251,7 @@ TABV.dev=()=>{
  ${M.fmt==='tvm'?`<div><label for="m-tt">TV movie type</label><select id="m-tt" data-m="tvmType">${Object.entries(TVM_TYPES).filter(([k,v])=>!v.from||G.year>=v.from).map(([k,v])=>`<option value="${k}" ${M.tvmType===k?'selected':''}>${v.n} (${stars(lerpK(v.trend,yearF())/1.4)})</option>`).join('')}</select></div>`:''}
  </div>
  <label for="m-w">Writer</label><select id="m-w" data-m="w">${writerOpts(M.w)}</select>
+ <div class="hint"><b>Where a show like this could air</b> (based on your current schedule and the rivals): ${adviceHTML(mandShow(),{max:2})}</div>
  <p style="margin-top:10px"><button class="pri" data-act="mandate">Issue the mandate</button></p></div>
  <div class="card" style="margin-top:14px"><h3>Development pipeline</h3><div class="lane">${lanes.map(([k,n])=>`<div><h4>${n}</h4>${G.projects.filter(p=>p.stage===k).map(card).join('')||'<span class="tiny dim">Empty</span>'}</div>`).join('')}</div></div>`;
 };
@@ -401,4 +402,52 @@ function talentSummary(t){
  const cur=s?`${t.kind==='writer'?'Runs':'Stars in'} <b>${esc(s.title)}</b> (${esc(kindLabel(s))}${s.status==='air'?', '+esc(showSlot(s)):''})${s.last?`: last week ${f1(s.last.rating)} rating, ${f1(s.last.demo)} in 18–49, ${showVerdict(s)}`:''}.`:'Not on a show right now.';
  const past=cr.filter(c=>c.s!==s);
  return `${cur}${past.length?`<br>Other work for us: ${past.map(c=>c.txt).join('; ')}.`:''}<br>Fame ${stars(t.fame)} · morale ${pct(t.morale)}${t.ego>0.75?' · big ego':''} · now paid ${fm(t.pay)}/wk.`;
+}
+
+// ================= SLOT ADVISOR =================
+function projShow(p){
+ const series=p.fmt==='series';
+ return {id:'_proj',g:series?p.g:'tvm',kind:series?(UNSCRIPTED.includes(p.g)?'unscripted':'scripted'):'tvm',q:p.test?p.test.sc.overall/100:(p.script??0.5),broad:p.broad??0.5,youth:p.youth??0.5,edge:p.edge??GEN[p.g]?.edge??20,rep:p.rep??30,buzz:p.buzz??0.2,cast:rolesFor(p).map(r=>p.cast?.[r]).filter(Boolean),hosts:[],season:1,fatigue:0,_new:true,tvmType:p.tvmType,mini:p.fmt==='mini',stunt:null,tone:p.tone};
+}
+function mandShow(){const M=UI.mand;return projShow({fmt:M.fmt==='series'?'series':'tvm',g:M.g,script:0.55,broad:M.tone==='broad'?0.7:M.tone==='soapy'?0.6:0.4,youth:GEN[M.g]?.youth,edge:(GEN[M.g]?.edge||20)+(M.tone==='prestige'?12:M.tone==='soapy'?8:-6),rep:30,buzz:0.15,cast:{},tvmType:M.tvmType,tone:M.tone})}
+const HOUR_L=['8 PM','9 PM','10 PM'];
+function slotAdvice(s,max=3){
+ const len=GEN[s.g]?.len||2;const g=GEN[s.g];const clr=Math.max(clearance(),0.3);const out=[];
+ const starts=len>=4?[0,2]:len===2?[0,2,4]:[0,1,2,3,4,5];
+ const fam={com:'comedy',dra:'drama',mov:'movie',soap:'soap',sci:'sci-fi',real:'reality'};
+ for(let n=0;n<7;n++)for(const c of starts){
+  if(c+len>6)continue;
+  const occ=[...new Set(G.sched[n].slice(c,c+len).filter(x=>x&&x!==s.id))].map(S).filter(Boolean);
+  const strongOcc=occ.find(o=>o.status==='air'&&(!o.last||o.last.rel==null||o.last.rel>0.15||o.kind==='movie'&&!o.last));
+  if(strongOcc)continue;
+  const h=c>>1;const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
+  let p=showPull({...s,_new:true},c);
+  const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
+  p=p+(prevP-p)*0.32*(same?1:0.55);
+  const rv=G.rivals.map(r=>r.grid[n][h].pull);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
+  const rating=compete(p,rv,hut).rating*clr;
+  const why=[];
+  if(prev&&prevP>45)why.push(`follows your ${prev.last?.rel>0.27?'hit ':''}"${esc(prev.title)}"${same?`, which hands it a ${fam[g.fam]||''} audience`:''}`);
+  const weak=rv.indexOf(Math.min(...rv));if(rv[weak]<52)why.push(`${G.rivals[weak].ab}'s "${esc(G.rivals[weak].grid[n][h].title)}" is weak here`);
+  else if(Math.min(...rv)>66)why.push('tough competition from all three rivals');
+  if(g?.best?.includes(h))why.push(`${HOUR_L[h]} is the natural hour for a ${g.n.toLowerCase()}`);
+  if(h===2&&s.edge>50)why.push('edgy shows play best at 10 PM');
+  if(h===0&&s.edge>55&&G.year<2000)why.push('a bit racy for 8 PM');
+  if(NIGHT_HUT[n]>=1.04)why.push('big-audience night');
+  out.push({n,c,rating,why,occ});
+ }
+ out.sort((a,b)=>b.rating-a.rating);
+ const pickd=[];for(const o of out){if(pickd.some(x=>x.n===o.n&&Math.abs(x.c-o.c)<2))continue;pickd.push(o);if(pickd.length>=max)break}
+ return pickd;
+}
+const slotName=o=>`${NIGHTS[o.n]} ${CELLS[o.c]}`;
+function adviceHTML(s,opts={}){
+ const A=slotAdvice(s,opts.max||3);if(!A.length)return '<p class="small dim">Your primetime grid is full of shows that are working. Something would have to move.</p>';
+ return `<ul class="slots">${A.map((o,i)=>`<li><b>${slotName(o)}</b> <span class="tiny dim">est. ${f1(o.rating)} rating</span>${o.occ.length?` <span class="pill">replaces ${esc(o.occ.map(x=>x.title).join(', '))}</span>`:''}<div class="tiny">${o.why.length?o.why.slice(0,2).join('; '):'open slot, average competition'}</div>${opts.place&&s.id!=='_proj'?`<button class="sm ${i===0?'pri':''}" data-act="place" data-id="${s.id}" data-n="${o.n}" data-c="${o.c}">Put it here</button>`:''}</li>`).join('')}</ul>`;
+}
+function dpAdvice(fmt){
+ const sl=FMT[fmt]?.dp;if(!sl)return '';
+ const ks=Object.keys(DP).filter(k=>DP[k].slot===sl);
+ const r=ks.map(k=>{const rv=G.rivals.map(x=>x.dp[k]||50);const est=compete(55,rv,DP[k].hut*era('hut')/0.62).rating;const w=Math.min(...rv);return {k,est,why:[w<50?'rivals are weak here':Math.min(...rv)>65?'strong rival shows':'',DP[k].hut>=0.22?'big audience':DP[k].hut<=0.12?'small but young audience':''].filter(Boolean)}}).sort((a,b)=>b.est-a.est);
+ return `<p class="small"><b>Best slot for this format:</b> ${r.map((o,i)=>`${i?'':'<b>'}${DP[o.k].time}${i?'':'</b>'}${G.dp[o.k]?' (taken)':''}${o.why.length?` <span class="tiny dim">(${o.why.join(', ')})</span>`:''}`).join(' · ')}</p>`;
 }

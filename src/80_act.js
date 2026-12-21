@@ -33,6 +33,12 @@ const ACT={
  tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
+ promote:d=>{const p=PJ(d.id);const a=p.cast[d.r];if(!a)return;p.cast[d.r]=p.cast[d.to]||null;p.cast[d.to]=a;if(!p.cast[d.r])delete p.cast[d.r];p.chemRead=null;UI.modal.role=d.r;toast(`${T(a).name} is now ${ROLE_N[d.to].toLowerCase()}`);save();renderModal()},
+ spromote:d=>{const s=S(d.id);const i=s.cast.indexOf(d.t),j=+d.to;if(i<=j)return;const up=T(s.cast[i]),down=T(s.cast[j]);[s.cast[i],s.cast[j]]=[s.cast[j],s.cast[i]];
+  up.morale=clamp(up.morale+0.15);up.pay*=j===0?1.15:1.08;
+  if(down){const hit=0.08+down.ego*0.2;down.morale=clamp(down.morale-hit);if(down.ego>0.75&&j===0)press('The Coast Wire',`${down.name} fumes after losing top billing on "${s.title}" to ${up.name}`)}
+  if(j===0)press('Broadcast Ledger',`${up.name} promoted to lead of "${s.title}"`);
+  toast(`${up.name} is now the ${j===0?'lead':'co-lead'}${down?`; ${down.name} moves down`:''}`);save();renderModal()},
  tips:d=>{try{localStorage.setItem('ptu-tips',d.v)}catch(e){}render()},
  goalshide:()=>{G.flags.goalsHide=1;save();render()},
  close:()=>closeM(),

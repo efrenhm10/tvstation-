@@ -12,7 +12,7 @@ function chem(a,b){
 function pairs(arr){const o=[];for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)o.push([arr[i],arr[j]]);return o}
 function castScore(ids){
  const c=ids.map(T).filter(Boolean);if(!c.length)return 0.3;
- let v=avg(c.map(t=>t.skill*0.55+t.fame*0.35+t.morale*0.1));
+ const w=c.map((t,i)=>i===0?1.6:i===1?1.2:0.8);let v=sum(c.map((t,i)=>(t.skill*0.55+t.fame*0.35+t.morale*0.1)*w[i]))/sum(w);
  if(c.length>1)v+=avg(pairs(c).map(([a,b])=>chem(a,b)))*0.15;
  return clamp(v);
 }
