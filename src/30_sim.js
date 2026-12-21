@@ -159,11 +159,12 @@ function simulateWeek(){
  const revPrime=revUp+revSc;
  for(const id in res.shows){const o=res.shows[id];o.rev=res.value?revPrime*o.value/res.value:0}
  // ----- dayparts
- res.dp={};
+ res.dp={};let lateP=30;
  for(const k in DP){
   const s=G.dp[k]&&S(G.dp[k]);if(!s)continue;
   let p=dpPull(s);
-  if(k==='late'){const sun=G.sched[0][5];const lead=sun&&S(sun)?S(sun)._p||p:30;p=p+(lead-p)*0.15}
+  if(k==='late'){const sun=G.sched[0][5];const lead=sun&&S(sun)?S(sun)._p||p:30;p=p+(lead-p)*0.15;lateP=p}
+  if(k==='late2')p=p+(lateP-p)*0.2;
   const cm=compete(p,G.rivals.map(r=>r.dp[k]),DP[k].hut*era('hut')/0.62);
   const rating=cm.rating*clr*(1-s.preempt);
   const demo=demoOf(s,rating,k);

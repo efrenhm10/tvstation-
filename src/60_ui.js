@@ -1,5 +1,5 @@
 // ================= UI STATE =================
-const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
+const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150,diff:'easy',autoMemo:true},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
 const $=id=>document.getElementById(id);
 function toast(msg){const box=$('toast');const el=document.createElement('div');el.textContent=msg;box.appendChild(el);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>el.remove(),3800)}
 
@@ -69,6 +69,10 @@ function renderTitle(){
  <div><label for="cc-ab">Call letters</label><input type="text" id="cc-ab" data-cc="ab" value="${esc(c.ab)}" maxlength="4"></div></div>
  <label>Logo colour</label>${sw('logo',LOGOC)}
  <label for="cc-seed">Seed money</label><select id="cc-seed" data-cc="seed"><option value="200" ${c.seed==200?'selected':''}>Deep-pocketed owner: $200M</option><option value="150" ${c.seed==150?'selected':''}>Standard: $150M</option><option value="100" ${c.seed==100?'selected':''}>Shoestring: $100M</option></select>
+ <h3 style="margin-top:18px">How hard?</h3>
+ <label for="cc-diff">Difficulty</label><select id="cc-diff" data-cc="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${c.diff===k?'selected':''}>${v.n}</option>`).join('')}</select>
+ <p class="small dim" id="ccdf">${DIFF[c.diff].d}</p>
+ <label class="chk"><input type="checkbox" id="cc-am" data-cc="autoMemo" ${c.autoMemo?'checked':''}> Staff handle routine memos for me (you still decide the big ones)</label>
  <p style="margin-top:18px"><button class="pri" data-act="start" style="min-height:48px;font-size:18px">Sign the papers and go on air</button></p>
  </div></div>`;
 }
@@ -95,10 +99,10 @@ function renderGame(){
  <div class="stat"><b class="${pl>=0?'good':'bad'}">${L?(pl>=0?'+':'')+fm(pl):'—'}</b><span>Last week</span></div>
  <div class="stat"><b>${pct(clearance())}</b><span>Clearance</span></div>
  <div class="stat"><b class="${G.board<25?'bad':G.board<45?'warn':''}">${Math.round(G.board)}</b><span>Board</span></div>
- <div class="row" style="gap:6px"><button class="pri" data-act="adv" data-n="1" ${blocked||G.over?'disabled':''}>Next week</button><button data-act="adv" data-n="4" ${blocked||G.over?'disabled':''}>+4 weeks</button><button data-act="adv" data-n="ms" ${blocked||G.over?'disabled':''} title="Advance to the next milestone">To milestone</button><claude-share></claude-share></div>
+ <div class="row" style="gap:6px"><button class="pri" data-act="adv" data-n="1" ${blocked||G.over?'disabled':''}>Next week</button><button data-act="adv" data-n="4" ${blocked||G.over?'disabled':''}>+4 weeks</button><button data-act="adv" data-n="ms" ${blocked||G.over?'disabled':''} title="Advance to the next milestone">To milestone</button><button class="ghost" data-act="help">Help</button><claude-share></claude-share></div>
  </div>${tickerHTML()}
  <nav class="tabs" role="tablist">${TABS.map(([k,n])=>`<button role="tab" class="${UI.tab===k?'on':''}" data-act="tab" data-t="${k}">${n}${k==='inbox'&&urgent?`<span class="badge">${urgent}</span>`:''}</button>`).join('')}</nav></div>
- <main id="main">${blocked?`<div class="card hot" style="margin-bottom:14px"><b>Time is paused.</b> ${G.decisions.filter(d=>d.block).map(d=>`<button class="sm pri" data-act="dec" data-id="${d.id}" data-i="0">${esc(d.choices[0].l)}</button>`).join(' ')}</div>`:''}${TABV[UI.tab]()}</main>`;
+ <main id="main">${blocked?`<div class="card hot" style="margin-bottom:14px"><b>Time is paused.</b> ${G.decisions.filter(d=>d.block).map(d=>`<button class="sm pri" data-act="dec" data-id="${d.id}" data-i="0">${esc(d.choices[0].l)}</button>`).join(' ')}</div>`:''}${tipBar()}${TABV[UI.tab]()}</main>`;
 }
 function render(){
  if(!G){renderTitle();return}
@@ -113,7 +117,7 @@ const bar=(v,col)=>`<div class="bar"><i style="width:${Math.round(clamp(v)*100)}
 const gdot=g=>`<span class="gcol" style="background:${gcol(g)}"></span>`;
 function showSlot(s){
  for(let n=0;n<7;n++)for(let c=0;c<6;c++)if(G.sched[n][c]===s.id)return NIGHTS[n]+' '+CELLS[c];
- for(const k in G.dp)if(G.dp[k]===s.id)return DP[k].n;return '';
+ for(const k in G.dp)if(G.dp[k]===s.id)return DP[k].n+' '+DP[k].time;return '';
 }
 function kindLabel(s){if(s.kind==='talk'||s.kind==='news')return FMT[s.fmt].n;if(s.kind==='tvm')return s.mini?'Miniseries':s.backdoor?'Backdoor pilot':'TV movie';return GEN[s.g].n}
 function spark(arr,w=120,h=28,col='var(--sup)'){
@@ -122,7 +126,7 @@ function spark(arr,w=120,h=28,col='var(--sup)'){
 }
 function stars(v){const n=Math.round(clamp(v)*5);return '★'.repeat(n)+'☆'.repeat(5-n)}
 function dchoices(d){return `<div class="row" style="margin-top:6px">${d.choices.map((c,i)=>`<button class="sm ${i===0?'pri':''}" data-act="dec" data-id="${d.id}" data-i="${i}" title="${esc(c.d)}">${esc(c.l)}</button>`).join('')}</div>${d.choices.some(c=>c.d)?`<p class="tiny dim">${d.choices.filter(c=>c.d).map(c=>esc(c.l)+': '+esc(c.d)).join(' · ')}</p>`:''}`}
-function decCard(d){return `<div class="mail u"><b>${esc(d.title)}</b> <span class="tiny dim">${esc(d.from||'')} · week ${d.w}, ${d.y}</span><p class="small">${d.body}</p>${dchoices(d)}</div>`}
+function decCard(d){return `<div class="mail u"><b>${esc(d.title)}</b> <span class="tiny dim">${esc(d.from||'')} · week ${d.w}, ${d.y}</span><p class="small">${d.body}${d.ctx?.id&&T(d.ctx.id)&&!d.body.includes('tprof')?`<br>${talentSummary(T(d.ctx.id))} <a href="#" data-act="tprof" data-id="${d.ctx.id}">Full profile</a>`:''}</p>${dchoices(d)}</div>`}
 
 // ================= TAB: EXEC DESK =================
 const TABV={};
@@ -141,7 +145,7 @@ TABV.desk=()=>{
  const rmx=Math.max(1,...rivalRows.map(r=>r[1]));
  const D=DECADES[decade()];
  const ms=[];for(let k=0,w=G.week,y=G.year;k<60&&ms.length<4;k++){w++;if(w>52){w=1;y++}const m=MILESTONES.find(x=>x[0]===w);if(m)ms.push(`<li>Week ${w}, ${y}: ${m[1]} <span class="dim">(${k+1} wk)</span></li>`)}
- return `<div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
+ return `<div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-bottom:14px">${nextCard()}${goalsCard()}</div><div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
  <div class="card"><div class="row">${face(p,72)}<div class="sp"><h2 style="margin:0">${esc(p.name)}</h2><div class="small dim">President, ${esc(G.net.name)} · age ${p.age+G.year-1985}</div><div class="small">${BACKGROUNDS[p.bg].n} · ${MGMT[p.style].n}</div></div></div>
  <label>Board confidence ${Math.round(G.board)}/100</label><div class="meter"><i style="left:calc(${Math.round(G.board)}% - 2px)"></i></div>
  <div class="g3" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -189,7 +193,7 @@ TABV.sched=()=>{
  return `<div class="card"><div class="row"><h3 style="margin:0">Primetime grid</h3><span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}</div>
  <p class="small dim">Click a slot to schedule. Hour-long shows take two half-hours; movies take two hours. Strong lead-ins carry audiences into the next show, especially within the same genre family.</p>
  <div class="scroll"><div class="sched">${grid}</div></div>
- <h4 style="margin-top:14px">Dayparts (weekday strips)</h4><div class="dps">${dps}</div></div>
+ <h4 style="margin-top:14px">Weekday time slots (Monday to Friday)</h4><p class="tiny dim">Three daytime hours and two late-night hours, so you can run several talk shows at once.</p><div class="dps">${dps}</div></div>
  <div class="g2" style="margin-top:14px">
  <div class="card"><h3>Shelf & on-air controls</h3>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
   const canStunt=sw&&s.status==='air'&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';
@@ -265,7 +269,7 @@ TABV.talent=()=>{
  <div class="chips" style="margin-top:4px">${t.traits.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}${t.rumors.map(x=>`<span class="pill" style="border-color:var(--warn)">⚑ ${esc(x)}</span>`).join('')}</div>
  <div class="small" style="margin-top:4px">${t.known.skill?`Screen test: talent ${stars(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill)} · ${t.scandal>0.45?'<span class="bad">real baggage</span>':'clean'}`:'Talent unknown until screen-tested'}</div>
  <div class="row" style="gap:4px;margin-top:6px">${t.known.skill?'':`<button class="sm" data-act="screen" data-id="${t.id}">Screen test (${fm(0.02*costInf())})</button>`}<button class="sm pri" data-act="hold" data-id="${t.id}" data-sign="1">Sign 1-year holding deal (${fm(askPay(t)*0.25)}/wk)</button></div></div>`).join(''):'<p class="dim">No prospects. Send a scout out.</p>'}</div></div>
- <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><b>${esc(t.name)}</b><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?esc(S(t.showId).title):'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><a href="#" data-act="tprof" data-id="${t.id}"><b>${esc(t.name)}</b></a><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?esc(S(t.showId).title):'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n ${t.contract<=8?'warn':''}">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
  <div class="g2" style="margin-top:14px"><div class="card"><h3>Relationship web</h3>${relWeb(roster)}</div>
  <div class="card"><h3>Free agents & rival contracts</h3><div class="row" style="gap:4px">${Object.entries(kinds).map(([k,n])=>`<button class="sm ${UI.talentKind===k?'pri':''}" data-act="tk" data-k="${k}">${n}</button>`).join('')}</div>
  <div style="max-height:420px;overflow-y:auto;margin-top:8px">${market.map(t=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">${tface(t,34)}<div class="sp"><b class="small">${esc(t.name)}</b> <span class="pill">${t.tier==='A'?'A-list':t.tier==='U'?'Unknown':t.tier+'-list'}</span><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · fame ${stars(t.fame)} · ${typeof t.net==='number'?`${G.rivals[t.net].ab}, contract ${t.contract} wk`:'free agent'} · asks ${fm(t.pay)}/wk</div></div>${t.net==='free'&&t.kind!=='writer'?`<button class="sm" data-act="hold" data-id="${t.id}" data-sign="1">Holding deal</button>`:''}</div>`).join('')}</div></div></div>`;
@@ -284,6 +288,8 @@ function relWeb(roster){
 TABV.news=()=>{
  const N=G.news;const ci=costInf();
  const talk=G.shows.filter(s=>(s.kind==='talk'||s.kind==='news')&&s.status!=='cancelled');
+ const slotUse=['day','late'].map(sl=>{const ks=Object.keys(DP).filter(k=>DP[k].slot===sl);return `${SLOT_N[sl]} ${ks.filter(k=>G.dp[k]).length} of ${ks.length} slots used`}).join(' · ');
+ const airBtns=s=>{if(s.status==='air'||!FMT[s.fmt].dp)return '';const ks=Object.keys(DP).filter(k=>DP[k].slot===FMT[s.fmt].dp);return `<div class="row" style="gap:4px;margin-top:6px"><span class="small">Air it:</span>${ks.map(k=>`<button class="sm ${G.dp[k]?'ghost':'pri'}" data-act="placedp" data-id="${s.id}" data-k="${k}" title="${G.dp[k]?'Replaces '+esc(S(G.dp[k])?.title||''):'Free slot'}">${DP[k].time}${G.dp[k]?' (swap)':''}</button>`).join('')}</div>`};
  return `<div class="g2"><div class="card"><h3>News division</h3>
  ${N?`<p class="small">Bureaus: domestic level ${N.bureaus}, international level ${N.intl}. Weekly cost ${fm((0.45+N.bureaus*0.14+N.intl*0.22)*ci*(G.player.bg==='news'?0.75:1))}.</p>
  <div class="row"><button class="sm" data-act="bureau" data-k="bureaus" ${N.bureaus>=5?'disabled':''}>Open domestic bureaus (${fm(4*ci)})</button><button class="sm" data-act="bureau" data-k="intl" ${N.intl>=4?'disabled':''}>Open foreign bureaus (${fm(6*ci)})</button></div>
@@ -292,12 +298,12 @@ TABV.news=()=>{
  <p class="small dim">Investigative journalism wins Peabodys and upscale advertisers; tabloid is cheaper to fill and spikes ratings but erodes credibility and blue-chip sponsors.</p>`
  :`<p>A news division is expensive (${fm(25*ci*(G.player.bg==='news'?0.75:1))} to build bureaus, then a weekly budget), but nothing convinces reluctant local affiliates faster. It also unlocks morning shows, evening newscasts, primetime magazines and full breaking-news coverage.</p><button class="pri" data-act="foundnews">Found the news division</button>`}
  <label>News credibility ${Math.round(G.cred)}/100</label>${bar(G.cred/100,'var(--news)')}</div>
- <div class="card"><h3>Develop a talk or news format</h3><p class="small dim">Cast hosts seat by seat, tape a test broadcast for focus-group notes, then launch into a daypart.</p>
+ <div class="card"><h3>Develop a talk or news format</h3><p class="small dim">Cast hosts seat by seat, tape a test broadcast for focus-group notes, then launch. You can run as many talk shows as you have slots: ${slotUse}. Develop one format at a time; launch it and start the next.</p>
  <div class="row">${Object.entries(FMT).map(([k,f])=>`<button class="sm" data-act="tdev" data-k="${k}" ${f.news&&!N?'disabled title="Needs a news division"':''}>${f.n}</button>`).join('')}</div>
  ${UI.tdev?`<p class="small" style="margin-top:8px">In development: <b>${esc(FMT[UI.tdev.fmt].n)}</b> · <a href="#" data-act="tdevopen">open</a></p>`:''}</div></div>
  <div class="card" style="margin-top:14px"><h3>Your talk & news shows</h3>${talk.length?talk.map(s=>{const H=s.hosts.map(T).filter(Boolean);return `<div class="pj"><div class="row"><b class="sp">${esc(s.title)}</b><span class="pill">${FMT[s.fmt].n}</span><span class="pill">${s.status==='air'?esc(showSlot(s)):'Not scheduled'}</span>${s.war>G.t?'<span class="pill r">Late-night war</span>':''}${s.tabloid?'<span class="pill">Tabloid</span>':''}</div>
  <div class="row" style="margin-top:6px">${H.map(h=>`<div class="row" style="gap:6px">${tface(h,34)}<div><div class="small"><b>${esc(h.name)}</b></div><div class="tiny dim">${esc(h.arch)} · morale ${pct(h.morale)}</div></div><button class="sm ghost" data-act="replhost" data-id="${s.id}" data-h="${h.id}">Replace</button></div>`).join('')||'<span class="bad small">No host!</span>'}<button class="sm" data-act="addhost" data-id="${s.id}" ${H.length>=FMT[s.fmt].seats[1]?'disabled':''}>Add seat</button></div>
- ${s.last?`<p class="small dim">Last week ${f1(s.last.rating)} rating · ${f1(s.last.demo)} in 18–49 · ${fm((s.last.rev||0)-(s.last.cost||0))}/wk</p>`:''}</div>`}).join(''):'<p class="dim">No talk or news shows yet.</p>'}</div>`;
+ ${airBtns(s)}${s.last?`<p class="small dim">Last week ${f1(s.last.rating)} rating · ${f1(s.last.demo)} in 18–49 · ${fm((s.last.rev||0)-(s.last.cost||0))}/wk</p>`:''}</div>`}).join(''):'<p class="dim">No talk or news shows yet.</p>'}</div>`;
 };
 
 // ================= TAB: AFFILIATES & SALES =================
@@ -323,3 +329,76 @@ TABV.aff=()=>{
 TABV.inbox=()=>`<div class="g2"><div class="card ${G.decisions.length?'hot':''}"><h3>Needs your sign-off</h3>${G.decisions.length?G.decisions.map(decCard).join(''):'<p class="dim">All clear.</p>'}
  <h3 style="margin-top:16px">Memos</h3>${G.mail.slice(0,40).map(m=>`<div class="mail ${m.urgent?'u':''}"><b>${esc(m.title)}</b> <span class="tiny dim">${esc(m.from)} · week ${m.w}, ${m.y}</span><p class="small">${m.body}</p></div>`).join('')}</div>
  <div class="card"><h3>Trade press</h3>${G.press.slice(0,50).map(p=>`<div class="mail"><span class="tiny dim">${esc(p.src)} · week ${p.w}, ${p.y}</span><div>${esc(p.h)}</div></div>`).join('')}</div></div>`;
+
+// ================= GUIDANCE =================
+const TIPS={
+ desk:'This is your home base. Work down the <b>What to do next</b> list, then press <b>Next week</b>. Ratings and money update every week.',
+ sched:'Click any slot to put a show there. Empty slots are fine: local stations fill them. Shows on the same night pass viewers along, so put a new show right after a strong one. The weekday strips below are for talk, news, game shows and reruns.',
+ acq:'Buy rights to books, plays and formats. A <b>blind auction</b> is one secret bid; an <b>open auction</b> is live rounds. Cheaper: send an exec to the slush pile for unknown material. When you own something, press <b>Develop</b>.',
+ dev:'Order a brand-new show: choose genre, premise, tone, budget and a writer, then <b>Issue the mandate</b>. Pitches come back in a few weeks. Pick one, cast it, shoot the pilot, read the test, then order it to series. It lands on your shelf, ready to schedule.',
+ talent:'Scouts find unknown actors and hosts. Screen-test them to see their real talent, then sign a cheap holding deal so rivals can\'t grab them. Your roster shows morale and contract length.',
+ news:'Talk and news shows are cheap and air every weekday. Pick a format, add hosts, tape a test, then launch. It drops into a free slot by itself: three daytime hours and two late-night hours. A news division is expensive but wins affiliates fast.',
+ aff:'<b>Clearance</b> is how much of the country can watch you: more clearance means bigger ratings for every show. Win stations with hits, news, station tours and comp payments.',
+ inbox:'Decisions waiting for you, plus memos and the trade press. Ignored memos are decided by staff after three weeks. Turn on <b>Staff handle routine memos</b> in Help to cut this down.'
+};
+function tipsOn(){try{return localStorage.getItem('ptu-tips')!=='0'}catch(e){return true}}
+function tipBar(){return tipsOn()&&TIPS[UI.tab]?`<div class="tip"><span class="tipi" aria-hidden="true">?</span><p>${TIPS[UI.tab]}</p><button class="sm ghost" data-act="tips" data-v="0">Hide tips</button></div>`:''}
+function goals(){
+ const f=G.flags;
+ return [
+  ['Put the movie package or reruns on the schedule',G.sched.flat().some(Boolean)||Object.values(G.dp).some(Boolean),'sched'],
+  ['Order a new show in the Writers\' room',f.g_mand||G.projects.length>0,'dev'],
+  ['Send a talent scout out',f.g_scout||G.scouts.some(s=>s.task),'talent'],
+  ['Bid in an auction or option a slush-pile find',f.g_bid||G.props.some(p=>p.optioned),'acq'],
+  ['Launch a daytime or late-night talk show',G.shows.some(s=>s.kind==='talk'),'news'],
+  ['Make it to your first sweeps (May)',G.sweepsLog.length>0,null]];
+}
+function goalsCard(){
+ if(G.flags.goalsHide)return '';const gs=goals();const n=gs.filter(g=>g[1]).length;
+ if(n===gs.length&&G.t>30)return '';
+ return `<div class="card"><div class="row"><h3 style="margin:0">Getting started</h3><span class="pill">${n} of ${gs.length}</span><span class="sp"></span><button class="sm ghost" data-act="goalshide">Hide</button></div>
+ <ol class="goals">${gs.map(([t,ok,tab])=>`<li class="${ok?'done':''}"><span class="ck" aria-hidden="true">${ok?'✓':''}</span><span class="sp">${t}</span>${!ok&&tab?`<button class="sm" data-act="tab" data-t="${tab}">Go</button>`:''}</li>`).join('')}</ol></div>`;
+}
+function nextSteps(){
+ const L=[];const add=(t,btn)=>L.push([t,btn]);const go=(t,lab='Go')=>`<button class="sm" data-act="tab" data-t="${t}">${lab}</button>`;
+ const nd=G.decisions.filter(d=>!d.block).length;
+ if(nd)add(`<b>${nd} memo${nd>1?'s':''}</b> need${nd>1?'':'s'} your answer`,go('inbox','Answer'));
+ for(const p of G.projects){const nm=esc(p.title||p.hook);
+  if(p.stage==='pitches')add(`Writers are back with pitches for <b>${nm}</b>`,`<button class="sm pri" data-act="pitches" data-id="${p.id}">Hear pitches</button>`);
+  if(p.stage==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);add(done?`<b>${nm}</b> is cast and ready to shoot`:`<b>${nm}</b> needs a cast`,done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot (${fm(shootCost(p))})</button>`:`<button class="sm pri" data-act="cast" data-id="${p.id}">Casting room</button>`)}
+  if(p.stage==='tested')add(`Test results are in for <b>${nm}</b>`,`<button class="sm pri" data-act="test" data-id="${p.id}">Read report</button>`)}
+ const ready=G.shows.filter(s=>s.status==='ready'&&(s.kind!=='tvm'||s.aired<s.eps)&&s.kind!=='movie');
+ for(const s of ready.slice(0,3))add(`<b>${esc(s.title)}</b> is ready to air but not scheduled`,go(s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')?'news':'sched','Schedule'));
+ const pros=G.talent.filter(t=>t.net==='scout').length;if(pros)add(`Scouts brought back <b>${pros} prospect${pros>1?'s':''}</b>`,go('talent','See them'));
+ const finds=G.props.filter(p=>!p.optioned).length;if(finds)add(`Your execs found <b>${finds} project${finds>1?'s':''}</b> in the slush pile`,go('acq','Look'));
+ const idleS=G.scouts.filter(s=>!s.task).length;if(idleS)add(`${idleS} talent scout${idleS>1?'s are':' is'} idle`,go('talent','Send out'));
+ const idleE=G.execs.filter(e=>!e.task).length;if(idleE)add(`${idleE} creative exec${idleE>1?'s are':' is'} idle`,go('acq','Assign'));
+ const soon=G.auctions.filter(a=>!a.playerBid&&a.ends-G.t<=2&&!a.done);if(soon.length)add(`Auction for <b>${esc(soon[0].prop.title)}</b> closes in ${Math.max(1,soon[0].ends-G.t)} wk`,go('acq','Bid'));
+ const sw=SWEEPS.find(s=>s[0]>G.week);if(sw&&sw[0]-G.week<=3)add(`<b>${sw[2]} sweeps</b> start in ${sw[0]-G.week} wk: schedule TV movies and stunt episodes`,go('sched'));
+ const freeDP=Object.keys(DP).filter(k=>!G.dp[k]&&DP[k].slot!=='morning'&&(DP[k].slot!=='access'||!G.news));
+ if(freeDP.length&&!UI.tdev&&G.cash>15&&L.length<5)add(`${freeDP.length} weekday time slot${freeDP.length>1?'s are':' is'} empty. Talk shows are cheap and air five days a week`,go('news','Develop one'));
+ const empty=G.sched.flat().filter(x=>!x).length/2;
+ if(empty>12&&!ready.length&&G.projects.length<3)add(`${empty} primetime hours are empty. Order more shows`,go('dev','Writers\' room'));
+ if(G.cash<20)add(`<span class="bad">Cash is low.</span> Cancel shows losing money (see Weekly P&L below) or sell reruns`,go('sched','Shelf'));
+ return L;
+}
+function nextCard(){
+ const L=nextSteps();
+ return `<div class="card nexts"><h3>What to do next</h3>${L.length?`<ul>${L.slice(0,7).map(([t,b])=>`<li><span class="sp">${t}</span>${b}</li>`).join('')}</ul>`:'<p>All caught up. Press <b>Next week</b>, or <b>+4 weeks</b> to move faster.</p>'}</div>`;
+}
+
+// ================= TALENT PROFILE =================
+function tRole(t){return t.kind==='actor'?'actor':t.kind==='writer'?'showrunner':t.kind==='host'?'host':'anchor'}
+function credits(t){
+ return G.shows.filter(s=>s.cast?.includes(t.id)||s.hosts?.includes(t.id)||s.writerId===t.id).map(s=>{
+  const role=s.writerId===t.id?'Showrunner':s.hosts?.includes(t.id)?'Host':s.cast[0]===t.id?'Lead':'Supporting';
+  const st=s.status==='air'?'on air':s.status==='cancelled'?'cancelled':s.status==='done'?'ended':'on the shelf';
+  return {s,role,st,txt:`<b>${esc(s.title)}</b> (${esc(kindLabel(s))}, ${role.toLowerCase()}, ${st}${s.peak?`, peak rating ${f1(s.peak)}`:''})`}});
+}
+function showVerdict(s){const o=s?.last;if(!o||o.rel==null)return '';return o.rel>0.27?'<span class="good">a hit</span>':o.rel>0.18?'doing fine':o.rel>0.12?'<span class="warn">soft</span>':'<span class="bad">struggling</span>'}
+function talentSummary(t){
+ const s=t.showId&&S(t.showId);const cr=credits(t);
+ const cur=s?`${t.kind==='writer'?'Runs':'Stars in'} <b>${esc(s.title)}</b> (${esc(kindLabel(s))}${s.status==='air'?', '+esc(showSlot(s)):''})${s.last?`: last week ${f1(s.last.rating)} rating, ${f1(s.last.demo)} in 18–49, ${showVerdict(s)}`:''}.`:'Not on a show right now.';
+ const past=cr.filter(c=>c.s!==s);
+ return `${cur}${past.length?`<br>Other work for us: ${past.map(c=>c.txt).join('; ')}.`:''}<br>Fame ${stars(t.fame)} · morale ${pct(t.morale)}${t.ego>0.75?' · big ego':''} · now paid ${fm(t.pay)}/wk.`;
+}

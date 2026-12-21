@@ -89,16 +89,25 @@ const TIERS={1:{n:'Lean',m:0.75,q:0},2:{n:'Standard',m:1,q:0.04},3:{n:'Lavish',m
 
 // ================= DAYPARTS & FORMATS =================
 const DP={
- morning:{n:'Morning',time:'7–9 AM',hours:2,hut:0.2,price:0.32,demo:0.42},
- daytime:{n:'Daytime',time:'1–2 PM',hours:1,hut:0.24,price:0.28,demo:0.32},
- access:{n:'Access / evening news',time:'6:30–8 PM',hours:1,hut:0.5,price:0.55,demo:0.4},
- late:{n:'Late night',time:'11:35 PM',hours:1,hut:0.22,price:0.45,demo:0.58},
+ morning:{n:'Morning',time:'7–9 AM',slot:'morning',hours:2,hut:0.2,price:0.32,demo:0.42},
+ day10:{n:'Mid-morning',time:'10–11 AM',slot:'day',hours:1,hut:0.18,price:0.26,demo:0.3},
+ daytime:{n:'Early afternoon',time:'1–2 PM',slot:'day',hours:1,hut:0.24,price:0.28,demo:0.32},
+ day3:{n:'Afternoon',time:'3–4 PM',slot:'day',hours:1,hut:0.22,price:0.3,demo:0.36},
+ access:{n:'Access / evening news',time:'6:30–8 PM',slot:'access',hours:1,hut:0.5,price:0.55,demo:0.4},
+ late:{n:'Late night',time:'11:35 PM',slot:'late',hours:1,hut:0.22,price:0.45,demo:0.58},
+ late2:{n:'Late late night',time:'12:35 AM',slot:'late',hours:1,hut:0.1,price:0.4,demo:0.66},
 };
+const DP_RIVAL={morning:[55,72],day10:[40,58],daytime:[45,62],day3:[48,66],access:[50,68],late:[52,76],late2:[40,60]};
+const SLOT_N={morning:'morning',day:'daytime',access:'access',late:'late-night'};
+const DIFF={easy:{n:'Relaxed',d:'Forgiving board, extra seed money, a bigger credit line and four emergency rescues. Best for learning.',board:0.5,calls:4,credit:1.6,cash:50},
+ normal:{n:'Standard',d:'The intended challenge.',board:1,calls:2,credit:1,cash:0},
+ hard:{n:'Cutthroat',d:'Impatient board, tight credit and one rescue.',board:1.3,calls:1,credit:0.7,cash:-25}};
+const diff=()=>DIFF[G.opts?.diff]||DIFF.normal;
 const FMT={
  morning:{n:'Morning show',dp:'morning',news:1,cost:0.8,seats:[2,3],skill:h=>h.warmth*0.45+h.cred*0.25+h.comedy*0.1+h.skill*0.2},
  evening:{n:'Evening newscast',dp:'access',news:1,cost:0.65,seats:[1,1],skill:h=>h.cred*0.55+h.warmth*0.25+h.skill*0.2},
  late:{n:'Late-night talk',dp:'late',news:0,cost:0.5,seats:[1,2],skill:h=>h.comedy*0.55+h.warmth*0.2+h.skill*0.25},
- daytalk:{n:'Daytime talk / panel',dp:'daytime',news:0,cost:0.4,seats:[1,4],skill:h=>h.warmth*0.4+h.comedy*0.25+h.cred*0.1+h.skill*0.25},
+ daytalk:{n:'Daytime talk / panel',dp:'day',news:0,cost:0.4,seats:[1,4],skill:h=>h.warmth*0.4+h.comedy*0.25+h.cred*0.1+h.skill*0.25},
  mag:{n:'Primetime news magazine',dp:null,news:1,cost:0.38,seats:[1,2],skill:h=>h.cred*0.6+h.warmth*0.2+h.skill*0.2},
 };
 const ARCH=['Serious journalist','Relatable parent','Provocative firebrand','Pop-culture comedian','Warm veteran','Sardonic satirist'];

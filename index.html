@@ -87,6 +87,18 @@ main{padding:16px max(16px,2vw) 60px;max-width:1400px;margin:0 auto}
 .opt.sel{border-color:var(--acc);background:#2a1d22}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
 .kv span:nth-child(odd){color:var(--dim)}
+.tip{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--sup) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--sup) 45%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.tip p{margin:0;flex:1;font-size:15px}
+.tipi{flex:none;width:26px;height:26px;border-radius:50%;background:var(--sup);color:#071018;font-weight:700;display:grid;place-items:center}
+.nexts{border-color:var(--acc)}
+.nexts ul,.goals{list-style:none;margin:0;padding:0}
+.nexts li,.goals li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nexts li:last-child,.goals li:last-child{border-bottom:0}
+.goals .ck{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--dim);display:grid;place-items:center;font-size:14px;color:#071018}
+.goals li.done .ck{background:var(--good);border-color:var(--good)}
+.goals li.done .sp{color:var(--dim);text-decoration:line-through}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:15px;color:var(--ink)}
+.chk input{width:20px;height:20px;flex:none;margin-top:2px}
 .mail{border-left:3px solid var(--line);padding:6px 10px;margin:6px 0}
 .mail.u{border-color:var(--acc)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -211,16 +223,25 @@ const TIERS={1:{n:'Lean',m:0.75,q:0},2:{n:'Standard',m:1,q:0.04},3:{n:'Lavish',m
 
 // ================= DAYPARTS & FORMATS =================
 const DP={
- morning:{n:'Morning',time:'7–9 AM',hours:2,hut:0.2,price:0.32,demo:0.42},
- daytime:{n:'Daytime',time:'1–2 PM',hours:1,hut:0.24,price:0.28,demo:0.32},
- access:{n:'Access / evening news',time:'6:30–8 PM',hours:1,hut:0.5,price:0.55,demo:0.4},
- late:{n:'Late night',time:'11:35 PM',hours:1,hut:0.22,price:0.45,demo:0.58},
+ morning:{n:'Morning',time:'7–9 AM',slot:'morning',hours:2,hut:0.2,price:0.32,demo:0.42},
+ day10:{n:'Mid-morning',time:'10–11 AM',slot:'day',hours:1,hut:0.18,price:0.26,demo:0.3},
+ daytime:{n:'Early afternoon',time:'1–2 PM',slot:'day',hours:1,hut:0.24,price:0.28,demo:0.32},
+ day3:{n:'Afternoon',time:'3–4 PM',slot:'day',hours:1,hut:0.22,price:0.3,demo:0.36},
+ access:{n:'Access / evening news',time:'6:30–8 PM',slot:'access',hours:1,hut:0.5,price:0.55,demo:0.4},
+ late:{n:'Late night',time:'11:35 PM',slot:'late',hours:1,hut:0.22,price:0.45,demo:0.58},
+ late2:{n:'Late late night',time:'12:35 AM',slot:'late',hours:1,hut:0.1,price:0.4,demo:0.66},
 };
+const DP_RIVAL={morning:[55,72],day10:[40,58],daytime:[45,62],day3:[48,66],access:[50,68],late:[52,76],late2:[40,60]};
+const SLOT_N={morning:'morning',day:'daytime',access:'access',late:'late-night'};
+const DIFF={easy:{n:'Relaxed',d:'Forgiving board, extra seed money, a bigger credit line and four emergency rescues. Best for learning.',board:0.5,calls:4,credit:1.6,cash:50},
+ normal:{n:'Standard',d:'The intended challenge.',board:1,calls:2,credit:1,cash:0},
+ hard:{n:'Cutthroat',d:'Impatient board, tight credit and one rescue.',board:1.3,calls:1,credit:0.7,cash:-25}};
+const diff=()=>DIFF[G.opts?.diff]||DIFF.normal;
 const FMT={
  morning:{n:'Morning show',dp:'morning',news:1,cost:0.8,seats:[2,3],skill:h=>h.warmth*0.45+h.cred*0.25+h.comedy*0.1+h.skill*0.2},
  evening:{n:'Evening newscast',dp:'access',news:1,cost:0.65,seats:[1,1],skill:h=>h.cred*0.55+h.warmth*0.25+h.skill*0.2},
  late:{n:'Late-night talk',dp:'late',news:0,cost:0.5,seats:[1,2],skill:h=>h.comedy*0.55+h.warmth*0.2+h.skill*0.25},
- daytalk:{n:'Daytime talk / panel',dp:'daytime',news:0,cost:0.4,seats:[1,4],skill:h=>h.warmth*0.4+h.comedy*0.25+h.cred*0.1+h.skill*0.25},
+ daytalk:{n:'Daytime talk / panel',dp:'day',news:0,cost:0.4,seats:[1,4],skill:h=>h.warmth*0.4+h.comedy*0.25+h.cred*0.1+h.skill*0.25},
  mag:{n:'Primetime news magazine',dp:null,news:1,cost:0.38,seats:[1,2],skill:h=>h.cred*0.6+h.warmth*0.2+h.skill*0.2},
 };
 const ARCH=['Serious journalist','Relatable parent','Provocative firebrand','Pop-culture comedian','Warm veteran','Sardonic satirist'];
@@ -404,7 +425,7 @@ function mkTraits(t){
 function mkRivalShow(){const pool=[...SCRIPTED,'game','mag','variety',...(G.year>=1999?['reality','reality']:[])];const g=pick(pool);return {title:genTitle(g),g,pull:rnd(46,78),age:ri(0,5),edge:GEN[g].edge+rnd(-10,5)}}
 function mkRival(r,i){
  return {...r,i,aggr:rnd(0.85,1.25),prestige:rnd(45,70),grid:Array.from({length:7},()=>Array.from({length:3},()=>mkRivalShow())),
-  dp:{morning:rnd(55,72),daytime:rnd(45,62),access:rnd(50,68),late:rnd(52,76)},lateHost:null};
+  dp:Object.fromEntries(Object.entries(DP_RIVAL).map(([k,[a,b]])=>[k,rnd(a,b)])),lateHost:null};
 }
 function mkProp(type,src){
  const g=type==='format'?pick([...SCRIPTED,...UNSCRIPTED.filter(genAvail)]):type==='play'?pick(['famcom','workcom','legal','soap','med','tvm']):type==='headline'?'tvm':pick(SCRIPTED);
@@ -427,11 +448,11 @@ function newGame(cfg){
  G={v:1,uid:1,t:0,year:1985,week:10,player:cfg.player,net:cfg.net,cash:0,
   board:cfg.player.bg==='finance'?68:60,prestige:cfg.player.bg==='theater'?18:8,cred:cfg.player.bg==='news'?38:18,adConf:cfg.player.bg==='adexec'?48:34,
   markets:[],rivals:[],talent:[],shows:[],projects:[],props:[],auctions:[],execs:[],scouts:[],
-  sched:Array.from({length:7},()=>Array(6).fill(null)),dp:{morning:null,daytime:null,access:null,late:null},
+  sched:Array.from({length:7},()=>Array(6).fill(null)),dp:Object.fromEntries(Object.keys(DP).map(k=>[k,null])),opts:{diff:cfg.diff||'normal',autoMemo:!!cfg.autoMemo},
   news:null,decisions:[],mail:[],press:[],upfront:null,makegood:0,hist:[],last:null,flags:{},
   year0:{rev:0,cost:0},yearFin:{rev:0,cost:0},fy:[],emmys:0,peabodys:0,strike:null,stream:null,sweepsLog:[],over:null,scatter:1,rep:0,cultural:0,heart:50,
   seen:{}};
- G.cash=cfg.seed+(cfg.player.bg==='finance'?30:0);G.seed=G.cash;
+ G.cash=cfg.seed+(cfg.player.bg==='finance'?30:0)+diff().cash;G.seed=G.cash;
  G.markets=MARKETS.map(([n,hh,cons,start,group])=>({n,hh,cons,group:!!group,cl:start?1:(group?0.1:0),interest:start?0:rnd(8,32),trust:start?60:40,cd:0,comp:0,oo:false}));
  G.rivals=RIVALS.map(mkRival);
  // talent pool
@@ -477,17 +498,20 @@ function mkShow(o){
 // ================= MAIL / PRESS / DECISIONS =================
 function mail(from,title,body,urgent=false){G.mail.unshift({id:uid('m'),from,title,body,y:G.year,w:G.week,urgent,read:false});if(G.mail.length>120)G.mail.length=120}
 function press(src,h){G.press.unshift({src,h,y:G.year,w:G.week});if(G.press.length>80)G.press.length=80}
+const MAJOR_EVT=['capital','backdoor','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
 function decide(key,ctx={}){
  const e=EVT[key];if(!e)return;
  const d=e.make(ctx);if(!d)return;
- G.decisions.push({id:uid('d'),key,ctx,t:G.t,y:G.year,w:G.week,...d});
+ const D={id:uid('d'),key,ctx,t:G.t,y:G.year,w:G.week,...d};
+ if(G.opts?.autoMemo&&!d.block&&!MAJOR_EVT.includes(key)){const i=d.def??d.choices.length-1;const b0=G.board;const res=e.resolve(ctx,i,D);softenBoard(b0);mail(d.from||'Office of the President','Handled by staff: '+d.title,`Your staff chose "${esc(d.choices[i].l)}". ${res||''}`);return}
+ G.decisions.push(D);
  if(UI.auto)return;
  toast('New decision: '+d.title);
 }
 function resolveDecision(id,i){
  const d=G.decisions.find(x=>x.id===id);if(!d)return;
  G.decisions=G.decisions.filter(x=>x!==d);
- const res=EVT[d.key].resolve(d.ctx,i,d);
+ const b0=G.board;const res=EVT[d.key].resolve(d.ctx,i,d);softenBoard(b0);
  if(res)mail(d.from||'Office of the President',d.title+': '+d.choices[i].l,res);
  if(!UI.auto){render();if(res)toast(res.replace(/<[^>]+>/g,'').slice(0,140))}
 }
@@ -652,11 +676,12 @@ function simulateWeek(){
  const revPrime=revUp+revSc;
  for(const id in res.shows){const o=res.shows[id];o.rev=res.value?revPrime*o.value/res.value:0}
  // ----- dayparts
- res.dp={};
+ res.dp={};let lateP=30;
  for(const k in DP){
   const s=G.dp[k]&&S(G.dp[k]);if(!s)continue;
   let p=dpPull(s);
-  if(k==='late'){const sun=G.sched[0][5];const lead=sun&&S(sun)?S(sun)._p||p:30;p=p+(lead-p)*0.15}
+  if(k==='late'){const sun=G.sched[0][5];const lead=sun&&S(sun)?S(sun)._p||p:30;p=p+(lead-p)*0.15;lateP=p}
+  if(k==='late2')p=p+(lateP-p)*0.2;
   const cm=compete(p,G.rivals.map(r=>r.dp[k]),DP[k].hut*era('hut')/0.62);
   const rating=cm.rating*clr*(1-s.preempt);
   const demo=demoOf(s,rating,k);
@@ -1089,15 +1114,17 @@ function newYear(){
 }
 
 // ================= BOARD / GAME OVER =================
+function softenBoard(b0){if(b0!=null&&G.board<b0)G.board=clamp(b0+(G.board-b0)*diff().board,0,100)}
 function tickBoard(res){
  const ci=costInf();
- if(G.cash<-60*ci){G.debtWeeks=(G.debtWeeks||0)+1;G.board=clamp(G.board-1.5,0,100);if(G.debtWeeks===1)mail('Board of Directors','We are past our credit line','The network is deep in the red. Cut costs or raise revenue immediately.',true)}
+ if(G.cash<-60*ci*diff().credit){G.debtWeeks=(G.debtWeeks||0)+1;G.board=clamp(G.board-1.5,0,100);if(G.debtWeeks===1)mail('Board of Directors','We are past our credit line','The network is deep in the red. Cut costs or raise revenue immediately.',true)}
  else G.debtWeeks=0;
- if(G.cash<5&&(G.flags.calls||0)<2&&!G.decisions.some(d=>d.key==='capital'))decide('capital',{});
+ if(G.cash<5&&(G.flags.calls||0)<diff().calls&&!G.decisions.some(d=>d.key==='capital'))decide('capital',{});
  if(G.stream){G.stream.subs=Math.max(0,G.stream.subs+G.stream.subs*rnd(0.002,0.012)+G.shows.filter(s=>s.owned&&s.totalEps>20).length*0.4-(G.year>2022?G.stream.subs*0.004:0))}
  G.prestige=clamp(G.prestige-(G.prestige-25)*0.003,0,100);G.cred=clamp(G.cred,0,100);G.adConf=clamp(G.adConf,0,100);
+ softenBoard(G._b0);
  if(G.board<=0)G.over={why:'fired',t:G.t};
- else if(G.cash<-200*ci||G.debtWeeks>26)G.over={why:'bankrupt',t:G.t};
+ else if(G.cash<-200*ci*diff().credit||G.debtWeeks>26)G.over={why:'bankrupt',t:G.t};
  else if(G.year>=2030)G.over={why:'retired',t:G.t};
 }
 
@@ -1138,7 +1165,7 @@ function tickTimeline(){for(const [y,w,k] of TIMELINE)if(G.year===y&&G.week===w&
 function advanceWeek(){
  if(G.over)return;
  if(G.decisions.some(d=>d.block))return;
- G.t++;G.week++;if(G.week>52){G.week=1;G.year++;newYear()}
+ G._b0=G.board;G.t++;G.week++;if(G.week>52){G.week=1;G.year++;newYear()}
  tickTimeline();
  tickDevelopment();
  tickScouting();
@@ -1235,14 +1262,14 @@ const EVT={
  succession:{make:c=>{const h=T(c.h);return {title:`Host succession crisis: ${nm(c.h)}`,body:`${nm(c.h)} has become an institution on "${sn(c.s)}" and wants a massive new contract (${fm((h?.pay||0)*2.5*52)}/year). A younger comic is waiting in the wings, but pushing an icon out early could start a public war.`,from:'Head of Late Night & Daytime',choices:[{l:'Pay the institution',d:'Pay ×2.5'},{l:'Push them out for someone younger',d:'Risk a late-night war'},{l:'Announce a farewell season',d:'Graceful exit next year'}],def:0}},
   resolve:(c,i)=>{const h=T(c.h),s=S(c.s);if(!h||!s)return '';
    if(i===0){h.pay*=2.5;h.morale=clamp(h.morale+0.2);h.contract=156;return 'Signed for three more years.'}
-   if(i===1){fire(h);s.war=G.t+26;const r=pick(G.rivals);r.dp[FMT[s.fmt].dp||'late']=clamp(r.dp[FMT[s.fmt].dp||'late']+14,0,90);s.buzz=clamp(s.buzz+0.1);press('The Coast Wire',`Late-night war! ${h.name} jumps to ${r.ab} and mocks ${G.net.name} nightly`);return `${esc(h.name)} signed with ${r.ab} and is taking half the audience along. Pick a new host from News & talk, fast.`}
+   if(i===1){fire(h);s.war=G.t+26;const r=pick(G.rivals);{const k=Object.keys(G.dp).find(k=>G.dp[k]===s.id)||'late';r.dp[k]=clamp((r.dp[k]||50)+14,0,90)}s.buzz=clamp(s.buzz+0.1);press('The Coast Wire',`Late-night war! ${h.name} jumps to ${r.ab} and mocks ${G.net.name} nightly`);return `${esc(h.name)} signed with ${r.ab} and is taking half the audience along. Pick a new host from News & talk, fast.`}
    s.buzz=clamp(s.buzz+0.2);h.contract=52;h.farewell=1;return 'The farewell season will be an event. Start grooming a successor.'}},
  cablePoach:{make:c=>({title:`Cable is poaching your showrunner`,body:`${G.year>=2013?'A streamer':'A premium cable channel'} is offering ${nm(S(c.s)?.writerId)} of "${sn(c.s)}" creative freedom, no Standards & Practices, and a fat overall deal.`,from:'Business affairs',choices:[{l:'Match with an overall deal (+60% pay)',d:''},{l:'Promise fewer notes',d:'Remove notes; 50% they stay'},{l:'Let them go',d:'Quality drops'}],def:2}),
   resolve:(c,i)=>{const s=S(c.s),w=s&&T(s.writerId);if(!w)return '';
    if(i===0){w.pay*=1.6;w.morale=clamp(w.morale+0.2);w.contract+=156;return 'They stay, for now.'}
    if(i===1){s.notes=[];if(chance(0.5)){w.morale=clamp(w.morale+0.2);return 'They stayed for the freedom.'}}
    fire(w);s.q=clamp(s.q-0.07);press('The Coast Wire',`${w.name} defects to cable`);return 'They left. The show will feel it.'}},
- contract:{make:c=>{const t=T(c.id);const ask=t?Math.max(t.pay*1.25,askPay(t)):0;return {title:`Contract up: ${nm(c.id)}`,body:`${nm(c.id)}'s deal is expiring. Their agent at ${esc(t?.agent)} wants ${fm(ask)} per episode for three more seasons.`,from:'Business affairs',choices:[{l:'Pay the ask',d:''},{l:'Lowball (+5%)',d:'40% they leave'},{l:'Let them go',d:''}],def:0,ask}},
+ contract:{make:c=>{const t=T(c.id);const ask=t?Math.max(t.pay*1.25,askPay(t)):0;return {title:`Contract up: ${nm(c.id)}`,body:`${nm(c.id)}'s deal is expiring. Their agent at ${esc(t?.agent)} wants ${fm(ask)}/wk (${t?'+'+Math.round((ask/t.pay-1)*100)+'%':''}) for three more seasons.<br>${t?talentSummary(t):''}${t?.showId&&S(t.showId)?.last?.rel>0.27?'<br><b>Advice:</b> the show is a hit; losing a regular now would hurt it.':t?.showId&&S(t.showId)?.last?.rel<0.12?'<br><b>Advice:</b> the show is struggling, so this raise may not be worth it.':''} <a href="#" data-act="tprof" data-id="${c.id}">Full profile</a>`,from:'Business affairs',choices:[{l:'Pay the ask',d:''},{l:'Lowball (+5%)',d:'40% they leave'},{l:'Let them go',d:''}],def:0,ask}},
   resolve:(c,i,d)=>{const t=T(c.id);if(!t)return '';t.renegAsked=0;
    if(i===0){t.pay=d.ask;t.contract=156;t.morale=clamp(t.morale+0.1);return 'Re-signed.'}
    if(i===1){if(chance(0.6)){t.pay*=1.05;t.contract=156;t.morale=clamp(t.morale-0.1);return 'They grumbled but signed.'}}
@@ -1256,7 +1283,7 @@ const EVT={
    return `"${esc(s.title)}" is now a series on your shelf.${ns.cast.length<s.cast.length?' Some of the movie cast signed elsewhere.':''}`}},
  groupSwitch:{make:()=>{const cost=rnd(25,50)*costInf();return {title:'A station group wants to switch to you',body:`A broadcast group that owns stations in several uncleared markets will dump its current network if we pay ${fm(cost)} in affiliation fees. Our ratings got their attention.`,from:'Affiliate relations',choices:[{l:`Pay ${fm(cost)}`,d:'Big clearance jump'},{l:'Decline',d:''}],def:1,cost}},
   resolve:(c,i,d)=>{if(i!==0)return '';G.cash-=d.cost;const un=G.markets.filter(m=>m.cl<1).sort(()=>R()-0.5).slice(0,ri(3,6));for(const m of un){m.cl=m.group?Math.min(1,m.cl+0.35):1;m.trust=55}press('Broadcast Ledger',`Station group defects en masse to ${G.net.name}`);return `Switched: ${un.map(m=>m.n).join(', ')}. Clearance now ${pct(clearance())}.`}},
- capital:{make:()=>{const amt=Math.round(90*costInf());return {title:'Emergency capital call',body:`We are nearly out of cash. The parent company will inject ${fm(amt)} to keep the lights on, but the board will remember it. ${(G.flags.calls||0)===1?'<b>This is the last rescue they will approve.</b>':''}`,from:'Chief Financial Officer',choices:[{l:`Accept ${fm(amt)}`,d:'Board confidence −12'},{l:'Decline and cut costs',d:''}],def:0,amt}},resolve:(c,i,d)=>{if(i!==0)return '';G.cash+=d.amt;G.flags.calls=(G.flags.calls||0)+1;G.board=clamp(G.board-12,0,100);press('Broadcast Ledger',`Parent company pumps ${fm(d.amt)} into struggling ${G.net.name}`);return 'The wire cleared. Make it count.'}},
+ capital:{make:()=>{const amt=Math.round(90*costInf());return {title:'Emergency capital call',body:`We are nearly out of cash. The parent company will inject ${fm(amt)} to keep the lights on, but the board will remember it. ${(G.flags.calls||0)===diff().calls-1?'<b>This is the last rescue they will approve.</b>':''}`,from:'Chief Financial Officer',choices:[{l:`Accept ${fm(amt)}`,d:'Board confidence −12'},{l:'Decline and cut costs',d:''}],def:0,amt}},resolve:(c,i,d)=>{if(i!==0)return '';G.cash+=d.amt;G.flags.calls=(G.flags.calls||0)+1;G.board=clamp(G.board-12,0,100);press('Broadcast Ledger',`Parent company pumps ${fm(d.amt)} into struggling ${G.net.name}`);return 'The wire cleared. Make it count.'}},
  guild:{make:()=>({title:'Guild friction',body:'The writers and actors guilds are unhappy about residuals on our reruns. They want a goodwill gesture.',from:'Business affairs',choices:[{l:'Raise residuals ($1M/year)',d:''},{l:'Ignore it',d:''}],def:1}),
   resolve:(c,i)=>{if(i===0){G.cash-=1*costInf();for(const t of G.talent)if(t.net==='P')t.morale=clamp(t.morale+0.05);return 'Goodwill earned.'}for(const t of G.talent)if(t.net==='P')t.morale=clamp(t.morale-0.04);return 'Grumbling on every set.'}},
 
@@ -1297,7 +1324,7 @@ const EVT={
 };
 function signHolding(t,mult=1){t.net='P';t.deal='holding';t.contract=52;t.pay=askPay(t)*mult;t.signT=G.t;t.known.skill=true}
 // ================= UI STATE =================
-const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
+const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150,diff:'easy',autoMemo:true},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
 const $=id=>document.getElementById(id);
 function toast(msg){const box=$('toast');const el=document.createElement('div');el.textContent=msg;box.appendChild(el);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>el.remove(),3800)}
 
@@ -1367,6 +1394,10 @@ function renderTitle(){
  <div><label for="cc-ab">Call letters</label><input type="text" id="cc-ab" data-cc="ab" value="${esc(c.ab)}" maxlength="4"></div></div>
  <label>Logo colour</label>${sw('logo',LOGOC)}
  <label for="cc-seed">Seed money</label><select id="cc-seed" data-cc="seed"><option value="200" ${c.seed==200?'selected':''}>Deep-pocketed owner: $200M</option><option value="150" ${c.seed==150?'selected':''}>Standard: $150M</option><option value="100" ${c.seed==100?'selected':''}>Shoestring: $100M</option></select>
+ <h3 style="margin-top:18px">How hard?</h3>
+ <label for="cc-diff">Difficulty</label><select id="cc-diff" data-cc="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${c.diff===k?'selected':''}>${v.n}</option>`).join('')}</select>
+ <p class="small dim" id="ccdf">${DIFF[c.diff].d}</p>
+ <label class="chk"><input type="checkbox" id="cc-am" data-cc="autoMemo" ${c.autoMemo?'checked':''}> Staff handle routine memos for me (you still decide the big ones)</label>
  <p style="margin-top:18px"><button class="pri" data-act="start" style="min-height:48px;font-size:18px">Sign the papers and go on air</button></p>
  </div></div>`;
 }
@@ -1393,10 +1424,10 @@ function renderGame(){
  <div class="stat"><b class="${pl>=0?'good':'bad'}">${L?(pl>=0?'+':'')+fm(pl):'—'}</b><span>Last week</span></div>
  <div class="stat"><b>${pct(clearance())}</b><span>Clearance</span></div>
  <div class="stat"><b class="${G.board<25?'bad':G.board<45?'warn':''}">${Math.round(G.board)}</b><span>Board</span></div>
- <div class="row" style="gap:6px"><button class="pri" data-act="adv" data-n="1" ${blocked||G.over?'disabled':''}>Next week</button><button data-act="adv" data-n="4" ${blocked||G.over?'disabled':''}>+4 weeks</button><button data-act="adv" data-n="ms" ${blocked||G.over?'disabled':''} title="Advance to the next milestone">To milestone</button><claude-share></claude-share></div>
+ <div class="row" style="gap:6px"><button class="pri" data-act="adv" data-n="1" ${blocked||G.over?'disabled':''}>Next week</button><button data-act="adv" data-n="4" ${blocked||G.over?'disabled':''}>+4 weeks</button><button data-act="adv" data-n="ms" ${blocked||G.over?'disabled':''} title="Advance to the next milestone">To milestone</button><button class="ghost" data-act="help">Help</button><claude-share></claude-share></div>
  </div>${tickerHTML()}
  <nav class="tabs" role="tablist">${TABS.map(([k,n])=>`<button role="tab" class="${UI.tab===k?'on':''}" data-act="tab" data-t="${k}">${n}${k==='inbox'&&urgent?`<span class="badge">${urgent}</span>`:''}</button>`).join('')}</nav></div>
- <main id="main">${blocked?`<div class="card hot" style="margin-bottom:14px"><b>Time is paused.</b> ${G.decisions.filter(d=>d.block).map(d=>`<button class="sm pri" data-act="dec" data-id="${d.id}" data-i="0">${esc(d.choices[0].l)}</button>`).join(' ')}</div>`:''}${TABV[UI.tab]()}</main>`;
+ <main id="main">${blocked?`<div class="card hot" style="margin-bottom:14px"><b>Time is paused.</b> ${G.decisions.filter(d=>d.block).map(d=>`<button class="sm pri" data-act="dec" data-id="${d.id}" data-i="0">${esc(d.choices[0].l)}</button>`).join(' ')}</div>`:''}${tipBar()}${TABV[UI.tab]()}</main>`;
 }
 function render(){
  if(!G){renderTitle();return}
@@ -1411,7 +1442,7 @@ const bar=(v,col)=>`<div class="bar"><i style="width:${Math.round(clamp(v)*100)}
 const gdot=g=>`<span class="gcol" style="background:${gcol(g)}"></span>`;
 function showSlot(s){
  for(let n=0;n<7;n++)for(let c=0;c<6;c++)if(G.sched[n][c]===s.id)return NIGHTS[n]+' '+CELLS[c];
- for(const k in G.dp)if(G.dp[k]===s.id)return DP[k].n;return '';
+ for(const k in G.dp)if(G.dp[k]===s.id)return DP[k].n+' '+DP[k].time;return '';
 }
 function kindLabel(s){if(s.kind==='talk'||s.kind==='news')return FMT[s.fmt].n;if(s.kind==='tvm')return s.mini?'Miniseries':s.backdoor?'Backdoor pilot':'TV movie';return GEN[s.g].n}
 function spark(arr,w=120,h=28,col='var(--sup)'){
@@ -1420,7 +1451,7 @@ function spark(arr,w=120,h=28,col='var(--sup)'){
 }
 function stars(v){const n=Math.round(clamp(v)*5);return '★'.repeat(n)+'☆'.repeat(5-n)}
 function dchoices(d){return `<div class="row" style="margin-top:6px">${d.choices.map((c,i)=>`<button class="sm ${i===0?'pri':''}" data-act="dec" data-id="${d.id}" data-i="${i}" title="${esc(c.d)}">${esc(c.l)}</button>`).join('')}</div>${d.choices.some(c=>c.d)?`<p class="tiny dim">${d.choices.filter(c=>c.d).map(c=>esc(c.l)+': '+esc(c.d)).join(' · ')}</p>`:''}`}
-function decCard(d){return `<div class="mail u"><b>${esc(d.title)}</b> <span class="tiny dim">${esc(d.from||'')} · week ${d.w}, ${d.y}</span><p class="small">${d.body}</p>${dchoices(d)}</div>`}
+function decCard(d){return `<div class="mail u"><b>${esc(d.title)}</b> <span class="tiny dim">${esc(d.from||'')} · week ${d.w}, ${d.y}</span><p class="small">${d.body}${d.ctx?.id&&T(d.ctx.id)&&!d.body.includes('tprof')?`<br>${talentSummary(T(d.ctx.id))} <a href="#" data-act="tprof" data-id="${d.ctx.id}">Full profile</a>`:''}</p>${dchoices(d)}</div>`}
 
 // ================= TAB: EXEC DESK =================
 const TABV={};
@@ -1439,7 +1470,7 @@ TABV.desk=()=>{
  const rmx=Math.max(1,...rivalRows.map(r=>r[1]));
  const D=DECADES[decade()];
  const ms=[];for(let k=0,w=G.week,y=G.year;k<60&&ms.length<4;k++){w++;if(w>52){w=1;y++}const m=MILESTONES.find(x=>x[0]===w);if(m)ms.push(`<li>Week ${w}, ${y}: ${m[1]} <span class="dim">(${k+1} wk)</span></li>`)}
- return `<div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
+ return `<div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));margin-bottom:14px">${nextCard()}${goalsCard()}</div><div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))">
  <div class="card"><div class="row">${face(p,72)}<div class="sp"><h2 style="margin:0">${esc(p.name)}</h2><div class="small dim">President, ${esc(G.net.name)} · age ${p.age+G.year-1985}</div><div class="small">${BACKGROUNDS[p.bg].n} · ${MGMT[p.style].n}</div></div></div>
  <label>Board confidence ${Math.round(G.board)}/100</label><div class="meter"><i style="left:calc(${Math.round(G.board)}% - 2px)"></i></div>
  <div class="g3" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))">
@@ -1487,7 +1518,7 @@ TABV.sched=()=>{
  return `<div class="card"><div class="row"><h3 style="margin:0">Primetime grid</h3><span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}</div>
  <p class="small dim">Click a slot to schedule. Hour-long shows take two half-hours; movies take two hours. Strong lead-ins carry audiences into the next show, especially within the same genre family.</p>
  <div class="scroll"><div class="sched">${grid}</div></div>
- <h4 style="margin-top:14px">Dayparts (weekday strips)</h4><div class="dps">${dps}</div></div>
+ <h4 style="margin-top:14px">Weekday time slots (Monday to Friday)</h4><p class="tiny dim">Three daytime hours and two late-night hours, so you can run several talk shows at once.</p><div class="dps">${dps}</div></div>
  <div class="g2" style="margin-top:14px">
  <div class="card"><h3>Shelf & on-air controls</h3>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
   const canStunt=sw&&s.status==='air'&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';
@@ -1563,7 +1594,7 @@ TABV.talent=()=>{
  <div class="chips" style="margin-top:4px">${t.traits.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}${t.rumors.map(x=>`<span class="pill" style="border-color:var(--warn)">⚑ ${esc(x)}</span>`).join('')}</div>
  <div class="small" style="margin-top:4px">${t.known.skill?`Screen test: talent ${stars(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill)} · ${t.scandal>0.45?'<span class="bad">real baggage</span>':'clean'}`:'Talent unknown until screen-tested'}</div>
  <div class="row" style="gap:4px;margin-top:6px">${t.known.skill?'':`<button class="sm" data-act="screen" data-id="${t.id}">Screen test (${fm(0.02*costInf())})</button>`}<button class="sm pri" data-act="hold" data-id="${t.id}" data-sign="1">Sign 1-year holding deal (${fm(askPay(t)*0.25)}/wk)</button></div></div>`).join(''):'<p class="dim">No prospects. Send a scout out.</p>'}</div></div>
- <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><b>${esc(t.name)}</b><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?esc(S(t.showId).title):'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Your roster</h3>${roster.length?`<div class="scroll"><table class="stack"><thead><tr><th>Talent</th><th>Role</th><th>Show</th><th>Morale</th><th class="n">Contract</th><th class="n">Pay/wk</th><th></th></tr></thead><tbody>${roster.map(t=>`<tr><td><div class="row" style="gap:8px">${tface(t,34)}<div><a href="#" data-act="tprof" data-id="${t.id}"><b>${esc(t.name)}</b></a><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)}${t.ego>0.75?' · big ego':''}</div></div></div></td><td>${t.kind}${t.deal==='holding'?' · holding deal':''}</td><td>${t.showId&&S(t.showId)?esc(S(t.showId).title):'—'}</td><td style="min-width:90px">${bar(t.morale,t.morale<0.4?'var(--bad)':t.morale<0.6?'var(--warn)':'var(--good)')}</td><td class="n ${t.contract<=8?'warn':''}">${t.contract} wk</td><td class="n">${fm(t.pay)}</td><td>${t.showId?'':`<button class="sm ghost" data-act="release" data-id="${t.id}">Release</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="dim">Nobody under contract yet.</p>'}</div>
  <div class="g2" style="margin-top:14px"><div class="card"><h3>Relationship web</h3>${relWeb(roster)}</div>
  <div class="card"><h3>Free agents & rival contracts</h3><div class="row" style="gap:4px">${Object.entries(kinds).map(([k,n])=>`<button class="sm ${UI.talentKind===k?'pri':''}" data-act="tk" data-k="${k}">${n}</button>`).join('')}</div>
  <div style="max-height:420px;overflow-y:auto;margin-top:8px">${market.map(t=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">${tface(t,34)}<div class="sp"><b class="small">${esc(t.name)}</b> <span class="pill">${t.tier==='A'?'A-list':t.tier==='U'?'Unknown':t.tier+'-list'}</span><div class="tiny dim">${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · fame ${stars(t.fame)} · ${typeof t.net==='number'?`${G.rivals[t.net].ab}, contract ${t.contract} wk`:'free agent'} · asks ${fm(t.pay)}/wk</div></div>${t.net==='free'&&t.kind!=='writer'?`<button class="sm" data-act="hold" data-id="${t.id}" data-sign="1">Holding deal</button>`:''}</div>`).join('')}</div></div></div>`;
@@ -1582,6 +1613,8 @@ function relWeb(roster){
 TABV.news=()=>{
  const N=G.news;const ci=costInf();
  const talk=G.shows.filter(s=>(s.kind==='talk'||s.kind==='news')&&s.status!=='cancelled');
+ const slotUse=['day','late'].map(sl=>{const ks=Object.keys(DP).filter(k=>DP[k].slot===sl);return `${SLOT_N[sl]} ${ks.filter(k=>G.dp[k]).length} of ${ks.length} slots used`}).join(' · ');
+ const airBtns=s=>{if(s.status==='air'||!FMT[s.fmt].dp)return '';const ks=Object.keys(DP).filter(k=>DP[k].slot===FMT[s.fmt].dp);return `<div class="row" style="gap:4px;margin-top:6px"><span class="small">Air it:</span>${ks.map(k=>`<button class="sm ${G.dp[k]?'ghost':'pri'}" data-act="placedp" data-id="${s.id}" data-k="${k}" title="${G.dp[k]?'Replaces '+esc(S(G.dp[k])?.title||''):'Free slot'}">${DP[k].time}${G.dp[k]?' (swap)':''}</button>`).join('')}</div>`};
  return `<div class="g2"><div class="card"><h3>News division</h3>
  ${N?`<p class="small">Bureaus: domestic level ${N.bureaus}, international level ${N.intl}. Weekly cost ${fm((0.45+N.bureaus*0.14+N.intl*0.22)*ci*(G.player.bg==='news'?0.75:1))}.</p>
  <div class="row"><button class="sm" data-act="bureau" data-k="bureaus" ${N.bureaus>=5?'disabled':''}>Open domestic bureaus (${fm(4*ci)})</button><button class="sm" data-act="bureau" data-k="intl" ${N.intl>=4?'disabled':''}>Open foreign bureaus (${fm(6*ci)})</button></div>
@@ -1590,12 +1623,12 @@ TABV.news=()=>{
  <p class="small dim">Investigative journalism wins Peabodys and upscale advertisers; tabloid is cheaper to fill and spikes ratings but erodes credibility and blue-chip sponsors.</p>`
  :`<p>A news division is expensive (${fm(25*ci*(G.player.bg==='news'?0.75:1))} to build bureaus, then a weekly budget), but nothing convinces reluctant local affiliates faster. It also unlocks morning shows, evening newscasts, primetime magazines and full breaking-news coverage.</p><button class="pri" data-act="foundnews">Found the news division</button>`}
  <label>News credibility ${Math.round(G.cred)}/100</label>${bar(G.cred/100,'var(--news)')}</div>
- <div class="card"><h3>Develop a talk or news format</h3><p class="small dim">Cast hosts seat by seat, tape a test broadcast for focus-group notes, then launch into a daypart.</p>
+ <div class="card"><h3>Develop a talk or news format</h3><p class="small dim">Cast hosts seat by seat, tape a test broadcast for focus-group notes, then launch. You can run as many talk shows as you have slots: ${slotUse}. Develop one format at a time; launch it and start the next.</p>
  <div class="row">${Object.entries(FMT).map(([k,f])=>`<button class="sm" data-act="tdev" data-k="${k}" ${f.news&&!N?'disabled title="Needs a news division"':''}>${f.n}</button>`).join('')}</div>
  ${UI.tdev?`<p class="small" style="margin-top:8px">In development: <b>${esc(FMT[UI.tdev.fmt].n)}</b> · <a href="#" data-act="tdevopen">open</a></p>`:''}</div></div>
  <div class="card" style="margin-top:14px"><h3>Your talk & news shows</h3>${talk.length?talk.map(s=>{const H=s.hosts.map(T).filter(Boolean);return `<div class="pj"><div class="row"><b class="sp">${esc(s.title)}</b><span class="pill">${FMT[s.fmt].n}</span><span class="pill">${s.status==='air'?esc(showSlot(s)):'Not scheduled'}</span>${s.war>G.t?'<span class="pill r">Late-night war</span>':''}${s.tabloid?'<span class="pill">Tabloid</span>':''}</div>
  <div class="row" style="margin-top:6px">${H.map(h=>`<div class="row" style="gap:6px">${tface(h,34)}<div><div class="small"><b>${esc(h.name)}</b></div><div class="tiny dim">${esc(h.arch)} · morale ${pct(h.morale)}</div></div><button class="sm ghost" data-act="replhost" data-id="${s.id}" data-h="${h.id}">Replace</button></div>`).join('')||'<span class="bad small">No host!</span>'}<button class="sm" data-act="addhost" data-id="${s.id}" ${H.length>=FMT[s.fmt].seats[1]?'disabled':''}>Add seat</button></div>
- ${s.last?`<p class="small dim">Last week ${f1(s.last.rating)} rating · ${f1(s.last.demo)} in 18–49 · ${fm((s.last.rev||0)-(s.last.cost||0))}/wk</p>`:''}</div>`}).join(''):'<p class="dim">No talk or news shows yet.</p>'}</div>`;
+ ${airBtns(s)}${s.last?`<p class="small dim">Last week ${f1(s.last.rating)} rating · ${f1(s.last.demo)} in 18–49 · ${fm((s.last.rev||0)-(s.last.cost||0))}/wk</p>`:''}</div>`}).join(''):'<p class="dim">No talk or news shows yet.</p>'}</div>`;
 };
 
 // ================= TAB: AFFILIATES & SALES =================
@@ -1621,6 +1654,79 @@ TABV.aff=()=>{
 TABV.inbox=()=>`<div class="g2"><div class="card ${G.decisions.length?'hot':''}"><h3>Needs your sign-off</h3>${G.decisions.length?G.decisions.map(decCard).join(''):'<p class="dim">All clear.</p>'}
  <h3 style="margin-top:16px">Memos</h3>${G.mail.slice(0,40).map(m=>`<div class="mail ${m.urgent?'u':''}"><b>${esc(m.title)}</b> <span class="tiny dim">${esc(m.from)} · week ${m.w}, ${m.y}</span><p class="small">${m.body}</p></div>`).join('')}</div>
  <div class="card"><h3>Trade press</h3>${G.press.slice(0,50).map(p=>`<div class="mail"><span class="tiny dim">${esc(p.src)} · week ${p.w}, ${p.y}</span><div>${esc(p.h)}</div></div>`).join('')}</div></div>`;
+
+// ================= GUIDANCE =================
+const TIPS={
+ desk:'This is your home base. Work down the <b>What to do next</b> list, then press <b>Next week</b>. Ratings and money update every week.',
+ sched:'Click any slot to put a show there. Empty slots are fine: local stations fill them. Shows on the same night pass viewers along, so put a new show right after a strong one. The weekday strips below are for talk, news, game shows and reruns.',
+ acq:'Buy rights to books, plays and formats. A <b>blind auction</b> is one secret bid; an <b>open auction</b> is live rounds. Cheaper: send an exec to the slush pile for unknown material. When you own something, press <b>Develop</b>.',
+ dev:'Order a brand-new show: choose genre, premise, tone, budget and a writer, then <b>Issue the mandate</b>. Pitches come back in a few weeks. Pick one, cast it, shoot the pilot, read the test, then order it to series. It lands on your shelf, ready to schedule.',
+ talent:'Scouts find unknown actors and hosts. Screen-test them to see their real talent, then sign a cheap holding deal so rivals can\'t grab them. Your roster shows morale and contract length.',
+ news:'Talk and news shows are cheap and air every weekday. Pick a format, add hosts, tape a test, then launch. It drops into a free slot by itself: three daytime hours and two late-night hours. A news division is expensive but wins affiliates fast.',
+ aff:'<b>Clearance</b> is how much of the country can watch you: more clearance means bigger ratings for every show. Win stations with hits, news, station tours and comp payments.',
+ inbox:'Decisions waiting for you, plus memos and the trade press. Ignored memos are decided by staff after three weeks. Turn on <b>Staff handle routine memos</b> in Help to cut this down.'
+};
+function tipsOn(){try{return localStorage.getItem('ptu-tips')!=='0'}catch(e){return true}}
+function tipBar(){return tipsOn()&&TIPS[UI.tab]?`<div class="tip"><span class="tipi" aria-hidden="true">?</span><p>${TIPS[UI.tab]}</p><button class="sm ghost" data-act="tips" data-v="0">Hide tips</button></div>`:''}
+function goals(){
+ const f=G.flags;
+ return [
+  ['Put the movie package or reruns on the schedule',G.sched.flat().some(Boolean)||Object.values(G.dp).some(Boolean),'sched'],
+  ['Order a new show in the Writers\' room',f.g_mand||G.projects.length>0,'dev'],
+  ['Send a talent scout out',f.g_scout||G.scouts.some(s=>s.task),'talent'],
+  ['Bid in an auction or option a slush-pile find',f.g_bid||G.props.some(p=>p.optioned),'acq'],
+  ['Launch a daytime or late-night talk show',G.shows.some(s=>s.kind==='talk'),'news'],
+  ['Make it to your first sweeps (May)',G.sweepsLog.length>0,null]];
+}
+function goalsCard(){
+ if(G.flags.goalsHide)return '';const gs=goals();const n=gs.filter(g=>g[1]).length;
+ if(n===gs.length&&G.t>30)return '';
+ return `<div class="card"><div class="row"><h3 style="margin:0">Getting started</h3><span class="pill">${n} of ${gs.length}</span><span class="sp"></span><button class="sm ghost" data-act="goalshide">Hide</button></div>
+ <ol class="goals">${gs.map(([t,ok,tab])=>`<li class="${ok?'done':''}"><span class="ck" aria-hidden="true">${ok?'✓':''}</span><span class="sp">${t}</span>${!ok&&tab?`<button class="sm" data-act="tab" data-t="${tab}">Go</button>`:''}</li>`).join('')}</ol></div>`;
+}
+function nextSteps(){
+ const L=[];const add=(t,btn)=>L.push([t,btn]);const go=(t,lab='Go')=>`<button class="sm" data-act="tab" data-t="${t}">${lab}</button>`;
+ const nd=G.decisions.filter(d=>!d.block).length;
+ if(nd)add(`<b>${nd} memo${nd>1?'s':''}</b> need${nd>1?'':'s'} your answer`,go('inbox','Answer'));
+ for(const p of G.projects){const nm=esc(p.title||p.hook);
+  if(p.stage==='pitches')add(`Writers are back with pitches for <b>${nm}</b>`,`<button class="sm pri" data-act="pitches" data-id="${p.id}">Hear pitches</button>`);
+  if(p.stage==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);add(done?`<b>${nm}</b> is cast and ready to shoot`:`<b>${nm}</b> needs a cast`,done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot (${fm(shootCost(p))})</button>`:`<button class="sm pri" data-act="cast" data-id="${p.id}">Casting room</button>`)}
+  if(p.stage==='tested')add(`Test results are in for <b>${nm}</b>`,`<button class="sm pri" data-act="test" data-id="${p.id}">Read report</button>`)}
+ const ready=G.shows.filter(s=>s.status==='ready'&&(s.kind!=='tvm'||s.aired<s.eps)&&s.kind!=='movie');
+ for(const s of ready.slice(0,3))add(`<b>${esc(s.title)}</b> is ready to air but not scheduled`,go(s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')?'news':'sched','Schedule'));
+ const pros=G.talent.filter(t=>t.net==='scout').length;if(pros)add(`Scouts brought back <b>${pros} prospect${pros>1?'s':''}</b>`,go('talent','See them'));
+ const finds=G.props.filter(p=>!p.optioned).length;if(finds)add(`Your execs found <b>${finds} project${finds>1?'s':''}</b> in the slush pile`,go('acq','Look'));
+ const idleS=G.scouts.filter(s=>!s.task).length;if(idleS)add(`${idleS} talent scout${idleS>1?'s are':' is'} idle`,go('talent','Send out'));
+ const idleE=G.execs.filter(e=>!e.task).length;if(idleE)add(`${idleE} creative exec${idleE>1?'s are':' is'} idle`,go('acq','Assign'));
+ const soon=G.auctions.filter(a=>!a.playerBid&&a.ends-G.t<=2&&!a.done);if(soon.length)add(`Auction for <b>${esc(soon[0].prop.title)}</b> closes in ${Math.max(1,soon[0].ends-G.t)} wk`,go('acq','Bid'));
+ const sw=SWEEPS.find(s=>s[0]>G.week);if(sw&&sw[0]-G.week<=3)add(`<b>${sw[2]} sweeps</b> start in ${sw[0]-G.week} wk: schedule TV movies and stunt episodes`,go('sched'));
+ const freeDP=Object.keys(DP).filter(k=>!G.dp[k]&&DP[k].slot!=='morning'&&(DP[k].slot!=='access'||!G.news));
+ if(freeDP.length&&!UI.tdev&&G.cash>15&&L.length<5)add(`${freeDP.length} weekday time slot${freeDP.length>1?'s are':' is'} empty. Talk shows are cheap and air five days a week`,go('news','Develop one'));
+ const empty=G.sched.flat().filter(x=>!x).length/2;
+ if(empty>12&&!ready.length&&G.projects.length<3)add(`${empty} primetime hours are empty. Order more shows`,go('dev','Writers\' room'));
+ if(G.cash<20)add(`<span class="bad">Cash is low.</span> Cancel shows losing money (see Weekly P&L below) or sell reruns`,go('sched','Shelf'));
+ return L;
+}
+function nextCard(){
+ const L=nextSteps();
+ return `<div class="card nexts"><h3>What to do next</h3>${L.length?`<ul>${L.slice(0,7).map(([t,b])=>`<li><span class="sp">${t}</span>${b}</li>`).join('')}</ul>`:'<p>All caught up. Press <b>Next week</b>, or <b>+4 weeks</b> to move faster.</p>'}</div>`;
+}
+
+// ================= TALENT PROFILE =================
+function tRole(t){return t.kind==='actor'?'actor':t.kind==='writer'?'showrunner':t.kind==='host'?'host':'anchor'}
+function credits(t){
+ return G.shows.filter(s=>s.cast?.includes(t.id)||s.hosts?.includes(t.id)||s.writerId===t.id).map(s=>{
+  const role=s.writerId===t.id?'Showrunner':s.hosts?.includes(t.id)?'Host':s.cast[0]===t.id?'Lead':'Supporting';
+  const st=s.status==='air'?'on air':s.status==='cancelled'?'cancelled':s.status==='done'?'ended':'on the shelf';
+  return {s,role,st,txt:`<b>${esc(s.title)}</b> (${esc(kindLabel(s))}, ${role.toLowerCase()}, ${st}${s.peak?`, peak rating ${f1(s.peak)}`:''})`}});
+}
+function showVerdict(s){const o=s?.last;if(!o||o.rel==null)return '';return o.rel>0.27?'<span class="good">a hit</span>':o.rel>0.18?'doing fine':o.rel>0.12?'<span class="warn">soft</span>':'<span class="bad">struggling</span>'}
+function talentSummary(t){
+ const s=t.showId&&S(t.showId);const cr=credits(t);
+ const cur=s?`${t.kind==='writer'?'Runs':'Stars in'} <b>${esc(s.title)}</b> (${esc(kindLabel(s))}${s.status==='air'?', '+esc(showSlot(s)):''})${s.last?`: last week ${f1(s.last.rating)} rating, ${f1(s.last.demo)} in 18–49, ${showVerdict(s)}`:''}.`:'Not on a show right now.';
+ const past=cr.filter(c=>c.s!==s);
+ return `${cur}${past.length?`<br>Other work for us: ${past.map(c=>c.txt).join('; ')}.`:''}<br>Fame ${stars(t.fame)} · morale ${pct(t.morale)}${t.ego>0.75?' · big ego':''} · now paid ${fm(t.pay)}/wk.`;
+}
 // ================= MODALS =================
 const MOD={};
 function openM(t,args={}){UI.modal={t,...args};renderModal()}
@@ -1636,7 +1742,8 @@ function renderModal(){
 function eligibleGrid(c){
  return G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&!['talk'].includes(s.kind)&&!(s.kind==='news'&&s.fmt!=='mag')&&c+(GEN[s.g]?.len||2)<=6);
 }
-const DP_OK={morning:s=>s.fmt==='morning'||s.kind==='synd',daytime:s=>s.fmt==='daytalk'||s.g==='game'||s.kind==='synd',access:s=>s.fmt==='evening'||s.g==='game'||s.kind==='synd',late:s=>s.fmt==='late'||s.kind==='synd'};
+const SLOT_OK={morning:s=>s.fmt==='morning'||s.kind==='synd',day:s=>s.fmt==='daytalk'||s.g==='game'||s.kind==='synd',access:s=>s.fmt==='evening'||s.g==='game'||s.kind==='synd',late:s=>s.fmt==='late'||s.kind==='synd'};
+const dpOk=(k,s)=>SLOT_OK[DP[k].slot](s);
 MOD.pick=m=>{
  const cur=G.sched[m.n][m.c];const list=eligibleGrid(m.c);
  return `<h2>${NIGHTS[m.n]} ${CELLS[m.c]}</h2>${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="clear" data-n="${m.n}" data-c="${m.c}">Remove from schedule</button></p>`:''}
@@ -1644,8 +1751,8 @@ MOD.pick=m=>{
  <p class="small dim">Rivals here: ${G.rivals.map(r=>`${r.ab} "${esc(r.grid[m.n][m.c>>1].title)}" (${Math.round(r.grid[m.n][m.c>>1].pull)})`).join(' · ')}</p>`;
 };
 MOD.pickdp=m=>{
- const list=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&DP_OK[m.k](s));const cur=G.dp[m.k];
- return `<h2>${DP[m.k].n} daypart</h2><p class="small dim">${DP[m.k].time}, five days a week. ${m.k==='access'?'An evening newscast here wins affiliates; a game show or reruns make money.':m.k==='late'?'A late-night talk show is a cash cow if the host clicks.':m.k==='morning'?'Morning shows need a news division and co-host chemistry.':'Daytime talk and game shows live here.'}</p>
+ const list=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&dpOk(m.k,s));const cur=G.dp[m.k];
+ return `<h2>${DP[m.k].n} daypart</h2><p class="small dim">${DP[m.k].time}, five days a week. ${{access:'An evening newscast here wins affiliates; a game show or reruns make money.',late:'Late-night talk shows go here. You can run two: 11:35 and 12:35. A strong 11:35 show hands viewers to the 12:35 one.',morning:'Morning shows need a news division and co-host chemistry.',day:'Daytime talk shows, panels, game shows and reruns go here. You have three daytime hours to fill.'}[DP[m.k].slot]}</p>
  ${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="cleardp" data-k="${m.k}">Remove</button></p>`:''}
  <div class="pick">${list.map(s=>`<button class="opt" data-act="placedp" data-id="${s.id}" data-k="${m.k}"><b>${esc(s.title)}</b><br><span class="tiny dim">${kindLabel(s)}</span></button>`).join('')||'<p class="dim">Nothing suitable. Develop a format in News & talk, or win syndicated reruns in Acquisitions.</p>'}</div>`;
 };
@@ -1751,7 +1858,7 @@ MOD.tdev=()=>{
  ${d.fmt==='daytalk'?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="td-tab" ${d.tabloid?'checked':''} data-act-input="tdtab" style="width:20px;height:20px"> Tabloid confrontation format (huge in the 90s; FCC heat and advertiser boycotts)</label>`:''}
  <h4>Seats</h4><div class="row">${H.map(h=>`<div class="opt sel">${tface(h,36)}<span class="small"><b>${esc(h.name)}</b><br><span class="tiny">${esc(h.arch)}</span></span><button class="sm ghost" data-act="tdunseat" data-t="${h.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="dim">Empty</span>'}</div>
  ${d.test?`<div class="card" style="margin-top:10px;background:var(--bg2)"><b>Test broadcast: ${d.test.score}/100</b><ul>${d.test.notes.map(n=>`<li class="small">${esc(n)}</li>`).join('')}</ul></div>`:''}
- <div class="row" style="margin-top:10px"><button data-act="tdtest" ${H.length<f.seats[0]?'disabled':''}>Tape a test broadcast (${fm(0.15*costInf())})</button><button class="pri" data-act="tdlaunch" ${H.length<f.seats[0]?'disabled':''}>Launch${f.dp?' in '+DP[f.dp].n:' (to shelf)'}</button></div>
+ <div class="row" style="margin-top:10px"><button data-act="tdtest" ${H.length<f.seats[0]?'disabled':''}>Tape a test broadcast (${fm(0.15*costInf())})</button><button class="pri" data-act="tdlaunch" ${H.length<f.seats[0]?'disabled':''}>Launch${f.dp?(Object.keys(DP).some(k=>DP[k].slot===f.dp&&!G.dp[k])?' into a free '+SLOT_N[f.dp]+' slot':' (all '+SLOT_N[f.dp]+' slots full: goes to the shelf)'):' (to shelf)'}</button></div>
  ${H.length<f.seats[1]?`<h4 style="margin-top:14px">Available ${kinds.join(' / ')}s</h4><div class="pick">${pool.map(t=>`<button class="opt" data-act="tdseat" data-t="${t.id}">${tface(t,40)}<span><b>${esc(t.name)}</b>${t.net==='scout'?' <span class="pill">prospect</span>':''}<br><span class="tiny dim">${esc(t.arch)} · fame ${stars(t.fame)}<br>${t.known.skill?`Credibility ${stars(t.cred)} · warmth ${stars(t.warmth)} · comedy ${stars(t.comedy)}`:'Untested'} · ${fm(t.pay)}/wk</span></span></button>`).join('')}</div>`:''}`;
 };
 MOD.host=m=>{
@@ -1767,9 +1874,44 @@ MOD.over=()=>{
  <div class="kv"><span>Final clearance</span><span>${pct(clearance())}</span><span>Cash</span><span>${fm(G.cash)}</span><span>Emmys</span><span>${G.emmys}</span><span>Peabodys</span><span>${G.peabodys}</span><span>Biggest hit</span><span>${best?esc(best.title)+' (peak '+f1(best.peak)+')':'—'}</span><span>Prestige</span><span>${Math.round(G.prestige)}</span><span>Dividends paid to parent</span><span>${fm(G.dividends||0)}</span></div>
  <p style="margin-top:14px"><button class="pri" data-act="newgame">Start a new career</button></p>`;
 };
+MOD.help=()=>{
+ const o=G.opts||{};
+ const gl=[['Rating / share','Rating is the % of all TV homes watching. Share is the % of homes with the TV on that picked you.'],['18–49','Viewers aged 18 to 49. Advertisers pay most for them, so this number drives your ad money.'],['Clearance','How much of the country has a local station carrying you. Every show\'s audience is multiplied by it.'],['Lead-in','A strong show passes viewers to the next show that night, especially a similar genre.'],['Upfront','Each May you pre-sell ads for the fall at a guaranteed 18–49 rating.'],['Make-goods','If a show misses the upfront guarantee, you owe advertisers free ad spots.'],['Scatter','Ads sold week by week at market price, outside the upfront deal.'],['Sweeps','Four weeks in Feb, May, Jul and Nov when ratings set local ad prices. Air your best stuff then.'],['Board confidence','If it hits 0 you are fired. Profit, growth, hits and awards raise it.'],['Live+3 / Live+7','From the 2000s, viewers watching on a DVR within 3 or 7 days count, but advertisers value live viewing most.']];
+ return `<h2>Help & settings</h2>
+ <h3>Settings</h3>
+ <label for="o-diff">Difficulty</label><select id="o-diff" data-opt="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${(o.diff||'normal')===k?'selected':''}>${v.n}: ${v.d}</option>`).join('')}</select>
+ <label class="chk"><input type="checkbox" data-opt="autoMemo" ${o.autoMemo?'checked':''}> Staff handle routine memos for me. Big decisions (holdouts, breaking news, rescues, renewals) still come to you.</label>
+ <label class="chk"><input type="checkbox" data-opt="tips" ${tipsOn()?'checked':''}> Show a tip at the top of each tab</label>
+ <h3 style="margin-top:16px">How to play, in six steps</h3>
+ <ol class="small">
+ <li><b>Fill the schedule.</b> In <b>Schedule & sweeps</b>, click a slot and pick a show. You start with old movies and reruns.</li>
+ <li><b>Make new shows.</b> In the <b>Writers' room</b>, issue a mandate. Weeks later, pick a pitch, cast it, shoot a pilot, then order it to series.</li>
+ <li><b>Add cheap weekday shows.</b> In <b>News & talk</b>, build a talk show. It fills a daytime or late-night slot five days a week.</li>
+ <li><b>Grow your reach.</b> In <b>Affiliates & sales</b>, tour stations. Hits and a news division make stations switch to you.</li>
+ <li><b>Press Next week.</b> Read the ratings on the Exec desk. Cancel shows that lose money; renew the ones that win.</li>
+ <li><b>Change with the times.</b> What works in 1985 stops working later: watch the Media landscape card and the trade press.</li></ol>
+ <h3 style="margin-top:16px">Words you'll see</h3>
+ <div class="kv small">${gl.map(([a,b])=>`<span><b>${a}</b></span><span>${b}</span>`).join('')}</div>
+ <p style="margin-top:14px"><button class="pri" data-act="close">Back to the game</button></p>`;
+};
+MOD.tprof=m=>{
+ const t=T(m.id);if(!t)return '<p>That person is no longer in the business.</p>';
+ const cr=credits(t);const where=t.net==='P'?(t.deal==='holding'?'Holding deal with us':'Under contract with us'):typeof t.net==='number'?`Under contract at ${G.rivals[t.net].ab}`:t.net==='scout'?'Scouted prospect':t.net==='gone'?'Retired':'Free agent';
+ const gr=t.grudges.map(T).filter(Boolean);
+ const sk=t.known.skill?(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill):null;
+ return `<div class="row">${tface(t,80)}<div class="sp"><h2 style="margin:0">${esc(t.name)}</h2><div class="small dim">${tRole(t)} · ${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · age ${t.age}</div><div class="small">${where}${t.net==='P'?` · ${t.contract} weeks left · ${fm(t.pay)}/wk`:` · asks ${fm(t.pay)}/wk`}</div></div></div>
+ <div class="kv" style="margin-top:12px"><span>Fame</span><span>${stars(t.fame)}</span><span>Talent</span><span>${sk==null?'Unknown until they work for you or screen-test':stars(sk)}</span><span>Morale</span><span>${pct(t.morale)}</span><span>Ego</span><span>${t.ego>0.75?'Big':t.ego>0.45?'Normal':'Low'}</span><span>Agent</span><span>${esc(t.agent||'None')}</span></div>
+ <h3 style="margin-top:14px">Now</h3><p class="small">${talentSummary(t)}</p>
+ <h3>Work with ${esc(G.net.name)}</h3>${cr.length?`<ul class="small">${cr.map(c=>`<li>${c.txt}</li>`).join('')}</ul>`:'<p class="small dim">Nothing yet.</p>'}
+ ${gr.length?`<h3>Grudges</h3><p class="small">Can't stand ${gr.map(g=>esc(g.name)).join(', ')}.</p>`:''}
+ <p><button class="pri" data-act="close">Close</button></p>`;
+};
 // ================= ACTIONS =================
+function migrate(){if(!G)return;G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
+ const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
+ for(const s of G.shows){if(s.status!=='ready'||!(s.kind==='talk'||s.kind==='news')||!FMT[s.fmt]?.dp||!s.hosts?.length)continue;const k=Object.keys(DP).find(k=>DP[k].slot===FMT[s.fmt].dp&&!G.dp[k]);if(k){G.dp[k]=s.id;s.status='air';mail('Head of Programming',`"${s.title}" is back on the air`,`We added new weekday slots, so "${s.title}" now airs at ${DP[k].time} again.`)}}}
 function save(){try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
-function spend(x,what){if(G.cash-x<-60*costInf()){toast('The board won\'t approve that: we are past our credit line.');return false}G.cash-=x;return true}
+function spend(x,what){if(G.cash-x<-60*costInf()*diff().credit){toast('The board won\'t approve that: we are past our credit line.');return false}G.cash-=x;return true}
 function placeShow(id,n,c){
  const s=S(id);const len=GEN[s.g]?.len||2;
  unschedule(id);
@@ -1792,11 +1934,15 @@ function offerAccept(t,p){
 const ACT={
  cc:d=>{UI.cc[d.k]=+d.v;renderTitle()},
  start:()=>{const c=UI.cc;if(!c.name.trim()||!c.net.trim()){toast('Give yourself and your network a name');return}
-  newGame({seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
-  UI.tab='desk';save();render()},
- load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));render()}catch(e){toast('Could not load the save')}},
+  newGame({diff:c.diff,autoMemo:c.autoMemo,seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
+  UI.tab='desk';save();render();scrollTo(0,0)},
+ load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));migrate();render()}catch(e){toast('Could not load the save')}},
  newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
  tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
+ help:()=>openM('help'),
+ tprof:d=>openM('tprof',{id:d.id}),
+ tips:d=>{try{localStorage.setItem('ptu-tips',d.v)}catch(e){}render()},
+ goalshide:()=>{G.flags.goalsHide=1;save();render()},
  close:()=>closeM(),
  adv:d=>{
   const before=G.decisions.length;let k=0;
@@ -1810,7 +1956,7 @@ const ACT={
  pickdp:d=>openM('pickdp',{k:d.k}),
  place:d=>{placeShow(d.id,+d.n,+d.c);closeM();save()},
  clear:d=>{unschedule(G.sched[+d.n][+d.c]);closeM();save()},
- placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&S(old))S(old).status='ready';closeM();save()},
+ placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&old!==d.id&&S(old)){S(old).status='ready';toast(`"${S(old).title}" is off the air now. Give it another slot from News & talk`)}else toast(`"${s.title}" airs at ${DP[d.k].time}`);closeM();save()},
  cleardp:d=>{const old=G.dp[d.k];G.dp[d.k]=null;if(old&&S(old))S(old).status='ready';closeM();save()},
  hold:d=>{
   if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}
@@ -1909,8 +2055,9 @@ const ACT={
   const s=mkShow({title:d.title,g:d.fmt==='mag'?'mag':'mag',kind:f.news?'news':'talk',fmt:d.fmt,hosts:[...d.hosts],eps:9999,buzz:0.2+(d.test?0.05:0),edge:d.tabloid?62:d.fmt==='late'?35:15,youth:d.fmt==='late'?0.65:d.fmt==='daytalk'?0.4:0.35,tone:'broad'});
   s.tabloid=d.tabloid;
   for(const id of d.hosts){const t=T(id);t.net='P';t.deal='series';t.showId=s.id;t.contract=156}
-  if(f.dp){const old=G.dp[f.dp];if(old&&S(old))S(old).status='ready';G.dp[f.dp]=s.id;s.status='air'}
-  press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(`"${s.title}" ${f.dp?'is on the air':'is on the shelf; schedule it in primetime'}`)},
+  const free=f.dp&&Object.keys(DP).find(k=>DP[k].slot===f.dp&&!G.dp[k]);
+  if(free){G.dp[free]=s.id;s.status='air'}
+  press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(free?`"${s.title}" is on the air at ${DP[free].time}`:f.dp?`"${s.title}" is ready. All ${SLOT_N[f.dp]} slots are full: swap it in from News & talk or the Schedule tab`:`"${s.title}" is on the shelf; schedule it in primetime`)},
  replhost:d=>openM('host',{id:d.id,h:d.h}),
  addhost:d=>openM('host',{id:d.id,h:null}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
@@ -1938,10 +2085,11 @@ const ACT={
 };
 function onInput(e){
  const el=e.target;
- if(el.dataset.cc){const k=el.dataset.cc;let v=el.value;if(['age','hair','seed'].includes(k))v=+v;if(k==='gl')v=v==='1';UI.cc[k]=v;
+ if(el.dataset.cc){const k=el.dataset.cc;let v=el.type==='checkbox'?el.checked:el.value;if(k==='diff'){$('ccdf').textContent=DIFF[v].d}if(['age','hair','seed'].includes(k))v=+v;if(k==='gl')v=v==='1';UI.cc[k]=v;
   if(k==='age')$('ccage').textContent=v;
   $('ccface').innerHTML=face(UI.cc,96);document.querySelector('.title .art').innerHTML=crt();
   if(k==='bg')$('ccbg').textContent=BACKGROUNDS[v].d;if(k==='style')$('ccst').textContent=MGMT[v].d;return}
+ if(el.dataset.opt&&G){const k=el.dataset.opt;G.opts[k]=el.type==='checkbox'?el.checked:el.value;if(k==='tips'){try{localStorage.setItem('ptu-tips',el.checked?'1':'0')}catch(x){}}save();renderGame();return}
  if(el.dataset.m&&e.type==='change'){const k=el.dataset.m;UI.mand[k]=el.value;if(k==='g'){UI.mand.hook=0;if(!SCRIPTED.includes(el.value))UI.mand.fmt='series'}render();return}
  if(el.dataset.actInput==='mandate'){G.news.mandate=+el.value;$('manl').textContent=G.news.mandate<35?'Hard-hitting investigative':G.news.mandate>65?'Tabloid & sensational':'Balanced';if(e.type==='change')save();return}
  if(el.dataset.actInput==='tdtab'){UI.tdev.tabloid=el.checked;UI.tdev.test=null;return}
@@ -1957,10 +2105,11 @@ document.addEventListener('change',onInput);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
 
+for(const [k,f] of [['mandate','g_mand'],['develop','g_mand'],['scout','g_scout'],['blind','g_bid'],['room','g_bid'],['option','g_bid']]){const o=ACT[k];ACT[k]=(d,b)=>{if(G)G.flags[f]=1;return o(d,b)}}
 // ================= BOOT =================
 window.__ptu={get G(){return G},UI,ACT,advanceWeek,newGame,resolveDecision,EVT,render};
 function boot(data){
- if(data&&data.G&&data.G.v){G=data.G;UI.tab=data.tab||'desk'}
+ if(data&&data.G&&data.G.v){G=data.G;UI.tab=data.tab||'desk';migrate()}
  render();
 }
 window.claude?.hot?.snapshot?.(()=>G?{G,tab:UI.tab}:{});

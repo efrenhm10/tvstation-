@@ -44,7 +44,7 @@ function mkTraits(t){
 function mkRivalShow(){const pool=[...SCRIPTED,'game','mag','variety',...(G.year>=1999?['reality','reality']:[])];const g=pick(pool);return {title:genTitle(g),g,pull:rnd(46,78),age:ri(0,5),edge:GEN[g].edge+rnd(-10,5)}}
 function mkRival(r,i){
  return {...r,i,aggr:rnd(0.85,1.25),prestige:rnd(45,70),grid:Array.from({length:7},()=>Array.from({length:3},()=>mkRivalShow())),
-  dp:{morning:rnd(55,72),daytime:rnd(45,62),access:rnd(50,68),late:rnd(52,76)},lateHost:null};
+  dp:Object.fromEntries(Object.entries(DP_RIVAL).map(([k,[a,b]])=>[k,rnd(a,b)])),lateHost:null};
 }
 function mkProp(type,src){
  const g=type==='format'?pick([...SCRIPTED,...UNSCRIPTED.filter(genAvail)]):type==='play'?pick(['famcom','workcom','legal','soap','med','tvm']):type==='headline'?'tvm':pick(SCRIPTED);
@@ -67,11 +67,11 @@ function newGame(cfg){
  G={v:1,uid:1,t:0,year:1985,week:10,player:cfg.player,net:cfg.net,cash:0,
   board:cfg.player.bg==='finance'?68:60,prestige:cfg.player.bg==='theater'?18:8,cred:cfg.player.bg==='news'?38:18,adConf:cfg.player.bg==='adexec'?48:34,
   markets:[],rivals:[],talent:[],shows:[],projects:[],props:[],auctions:[],execs:[],scouts:[],
-  sched:Array.from({length:7},()=>Array(6).fill(null)),dp:{morning:null,daytime:null,access:null,late:null},
+  sched:Array.from({length:7},()=>Array(6).fill(null)),dp:Object.fromEntries(Object.keys(DP).map(k=>[k,null])),opts:{diff:cfg.diff||'normal',autoMemo:!!cfg.autoMemo},
   news:null,decisions:[],mail:[],press:[],upfront:null,makegood:0,hist:[],last:null,flags:{},
   year0:{rev:0,cost:0},yearFin:{rev:0,cost:0},fy:[],emmys:0,peabodys:0,strike:null,stream:null,sweepsLog:[],over:null,scatter:1,rep:0,cultural:0,heart:50,
   seen:{}};
- G.cash=cfg.seed+(cfg.player.bg==='finance'?30:0);G.seed=G.cash;
+ G.cash=cfg.seed+(cfg.player.bg==='finance'?30:0)+diff().cash;G.seed=G.cash;
  G.markets=MARKETS.map(([n,hh,cons,start,group])=>({n,hh,cons,group:!!group,cl:start?1:(group?0.1:0),interest:start?0:rnd(8,32),trust:start?60:40,cd:0,comp:0,oo:false}));
  G.rivals=RIVALS.map(mkRival);
  // talent pool
@@ -117,17 +117,20 @@ function mkShow(o){
 // ================= MAIL / PRESS / DECISIONS =================
 function mail(from,title,body,urgent=false){G.mail.unshift({id:uid('m'),from,title,body,y:G.year,w:G.week,urgent,read:false});if(G.mail.length>120)G.mail.length=120}
 function press(src,h){G.press.unshift({src,h,y:G.year,w:G.week});if(G.press.length>80)G.press.length=80}
+const MAJOR_EVT=['capital','backdoor','holdout','succession','headline','breaking','groupSwitch','walk','renewals','upfront'];
 function decide(key,ctx={}){
  const e=EVT[key];if(!e)return;
  const d=e.make(ctx);if(!d)return;
- G.decisions.push({id:uid('d'),key,ctx,t:G.t,y:G.year,w:G.week,...d});
+ const D={id:uid('d'),key,ctx,t:G.t,y:G.year,w:G.week,...d};
+ if(G.opts?.autoMemo&&!d.block&&!MAJOR_EVT.includes(key)){const i=d.def??d.choices.length-1;const b0=G.board;const res=e.resolve(ctx,i,D);softenBoard(b0);mail(d.from||'Office of the President','Handled by staff: '+d.title,`Your staff chose "${esc(d.choices[i].l)}". ${res||''}`);return}
+ G.decisions.push(D);
  if(UI.auto)return;
  toast('New decision: '+d.title);
 }
 function resolveDecision(id,i){
  const d=G.decisions.find(x=>x.id===id);if(!d)return;
  G.decisions=G.decisions.filter(x=>x!==d);
- const res=EVT[d.key].resolve(d.ctx,i,d);
+ const b0=G.board;const res=EVT[d.key].resolve(d.ctx,i,d);softenBoard(b0);
  if(res)mail(d.from||'Office of the President',d.title+': '+d.choices[i].l,res);
  if(!UI.auto){render();if(res)toast(res.replace(/<[^>]+>/g,'').slice(0,140))}
 }

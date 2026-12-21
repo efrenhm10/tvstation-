@@ -1,6 +1,9 @@
 // ================= ACTIONS =================
+function migrate(){if(!G)return;G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
+ const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
+ for(const s of G.shows){if(s.status!=='ready'||!(s.kind==='talk'||s.kind==='news')||!FMT[s.fmt]?.dp||!s.hosts?.length)continue;const k=Object.keys(DP).find(k=>DP[k].slot===FMT[s.fmt].dp&&!G.dp[k]);if(k){G.dp[k]=s.id;s.status='air';mail('Head of Programming',`"${s.title}" is back on the air`,`We added new weekday slots, so "${s.title}" now airs at ${DP[k].time} again.`)}}}
 function save(){try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
-function spend(x,what){if(G.cash-x<-60*costInf()){toast('The board won\'t approve that: we are past our credit line.');return false}G.cash-=x;return true}
+function spend(x,what){if(G.cash-x<-60*costInf()*diff().credit){toast('The board won\'t approve that: we are past our credit line.');return false}G.cash-=x;return true}
 function placeShow(id,n,c){
  const s=S(id);const len=GEN[s.g]?.len||2;
  unschedule(id);
@@ -23,11 +26,15 @@ function offerAccept(t,p){
 const ACT={
  cc:d=>{UI.cc[d.k]=+d.v;renderTitle()},
  start:()=>{const c=UI.cc;if(!c.name.trim()||!c.net.trim()){toast('Give yourself and your network a name');return}
-  newGame({seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
-  UI.tab='desk';save();render()},
- load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));render()}catch(e){toast('Could not load the save')}},
+  newGame({diff:c.diff,autoMemo:c.autoMemo,seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
+  UI.tab='desk';save();render();scrollTo(0,0)},
+ load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));migrate();render()}catch(e){toast('Could not load the save')}},
  newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
  tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
+ help:()=>openM('help'),
+ tprof:d=>openM('tprof',{id:d.id}),
+ tips:d=>{try{localStorage.setItem('ptu-tips',d.v)}catch(e){}render()},
+ goalshide:()=>{G.flags.goalsHide=1;save();render()},
  close:()=>closeM(),
  adv:d=>{
   const before=G.decisions.length;let k=0;
@@ -41,7 +48,7 @@ const ACT={
  pickdp:d=>openM('pickdp',{k:d.k}),
  place:d=>{placeShow(d.id,+d.n,+d.c);closeM();save()},
  clear:d=>{unschedule(G.sched[+d.n][+d.c]);closeM();save()},
- placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&S(old))S(old).status='ready';closeM();save()},
+ placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&old!==d.id&&S(old)){S(old).status='ready';toast(`"${S(old).title}" is off the air now. Give it another slot from News & talk`)}else toast(`"${s.title}" airs at ${DP[d.k].time}`);closeM();save()},
  cleardp:d=>{const old=G.dp[d.k];G.dp[d.k]=null;if(old&&S(old))S(old).status='ready';closeM();save()},
  hold:d=>{
   if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}
@@ -140,8 +147,9 @@ const ACT={
   const s=mkShow({title:d.title,g:d.fmt==='mag'?'mag':'mag',kind:f.news?'news':'talk',fmt:d.fmt,hosts:[...d.hosts],eps:9999,buzz:0.2+(d.test?0.05:0),edge:d.tabloid?62:d.fmt==='late'?35:15,youth:d.fmt==='late'?0.65:d.fmt==='daytalk'?0.4:0.35,tone:'broad'});
   s.tabloid=d.tabloid;
   for(const id of d.hosts){const t=T(id);t.net='P';t.deal='series';t.showId=s.id;t.contract=156}
-  if(f.dp){const old=G.dp[f.dp];if(old&&S(old))S(old).status='ready';G.dp[f.dp]=s.id;s.status='air'}
-  press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(`"${s.title}" ${f.dp?'is on the air':'is on the shelf; schedule it in primetime'}`)},
+  const free=f.dp&&Object.keys(DP).find(k=>DP[k].slot===f.dp&&!G.dp[k]);
+  if(free){G.dp[free]=s.id;s.status='air'}
+  press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(free?`"${s.title}" is on the air at ${DP[free].time}`:f.dp?`"${s.title}" is ready. All ${SLOT_N[f.dp]} slots are full: swap it in from News & talk or the Schedule tab`:`"${s.title}" is on the shelf; schedule it in primetime`)},
  replhost:d=>openM('host',{id:d.id,h:d.h}),
  addhost:d=>openM('host',{id:d.id,h:null}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
@@ -169,10 +177,11 @@ const ACT={
 };
 function onInput(e){
  const el=e.target;
- if(el.dataset.cc){const k=el.dataset.cc;let v=el.value;if(['age','hair','seed'].includes(k))v=+v;if(k==='gl')v=v==='1';UI.cc[k]=v;
+ if(el.dataset.cc){const k=el.dataset.cc;let v=el.type==='checkbox'?el.checked:el.value;if(k==='diff'){$('ccdf').textContent=DIFF[v].d}if(['age','hair','seed'].includes(k))v=+v;if(k==='gl')v=v==='1';UI.cc[k]=v;
   if(k==='age')$('ccage').textContent=v;
   $('ccface').innerHTML=face(UI.cc,96);document.querySelector('.title .art').innerHTML=crt();
   if(k==='bg')$('ccbg').textContent=BACKGROUNDS[v].d;if(k==='style')$('ccst').textContent=MGMT[v].d;return}
+ if(el.dataset.opt&&G){const k=el.dataset.opt;G.opts[k]=el.type==='checkbox'?el.checked:el.value;if(k==='tips'){try{localStorage.setItem('ptu-tips',el.checked?'1':'0')}catch(x){}}save();renderGame();return}
  if(el.dataset.m&&e.type==='change'){const k=el.dataset.m;UI.mand[k]=el.value;if(k==='g'){UI.mand.hook=0;if(!SCRIPTED.includes(el.value))UI.mand.fmt='series'}render();return}
  if(el.dataset.actInput==='mandate'){G.news.mandate=+el.value;$('manl').textContent=G.news.mandate<35?'Hard-hitting investigative':G.news.mandate>65?'Tabloid & sensational':'Balanced';if(e.type==='change')save();return}
  if(el.dataset.actInput==='tdtab'){UI.tdev.tabloid=el.checked;UI.tdev.test=null;return}
@@ -188,10 +197,11 @@ document.addEventListener('change',onInput);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
 
+for(const [k,f] of [['mandate','g_mand'],['develop','g_mand'],['scout','g_scout'],['blind','g_bid'],['room','g_bid'],['option','g_bid']]){const o=ACT[k];ACT[k]=(d,b)=>{if(G)G.flags[f]=1;return o(d,b)}}
 // ================= BOOT =================
 window.__ptu={get G(){return G},UI,ACT,advanceWeek,newGame,resolveDecision,EVT,render};
 function boot(data){
- if(data&&data.G&&data.G.v){G=data.G;UI.tab=data.tab||'desk'}
+ if(data&&data.G&&data.G.v){G=data.G;UI.tab=data.tab||'desk';migrate()}
  render();
 }
 window.claude?.hot?.snapshot?.(()=>G?{G,tab:UI.tab}:{});

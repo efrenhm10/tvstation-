@@ -385,15 +385,17 @@ function newYear(){
 }
 
 // ================= BOARD / GAME OVER =================
+function softenBoard(b0){if(b0!=null&&G.board<b0)G.board=clamp(b0+(G.board-b0)*diff().board,0,100)}
 function tickBoard(res){
  const ci=costInf();
- if(G.cash<-60*ci){G.debtWeeks=(G.debtWeeks||0)+1;G.board=clamp(G.board-1.5,0,100);if(G.debtWeeks===1)mail('Board of Directors','We are past our credit line','The network is deep in the red. Cut costs or raise revenue immediately.',true)}
+ if(G.cash<-60*ci*diff().credit){G.debtWeeks=(G.debtWeeks||0)+1;G.board=clamp(G.board-1.5,0,100);if(G.debtWeeks===1)mail('Board of Directors','We are past our credit line','The network is deep in the red. Cut costs or raise revenue immediately.',true)}
  else G.debtWeeks=0;
- if(G.cash<5&&(G.flags.calls||0)<2&&!G.decisions.some(d=>d.key==='capital'))decide('capital',{});
+ if(G.cash<5&&(G.flags.calls||0)<diff().calls&&!G.decisions.some(d=>d.key==='capital'))decide('capital',{});
  if(G.stream){G.stream.subs=Math.max(0,G.stream.subs+G.stream.subs*rnd(0.002,0.012)+G.shows.filter(s=>s.owned&&s.totalEps>20).length*0.4-(G.year>2022?G.stream.subs*0.004:0))}
  G.prestige=clamp(G.prestige-(G.prestige-25)*0.003,0,100);G.cred=clamp(G.cred,0,100);G.adConf=clamp(G.adConf,0,100);
+ softenBoard(G._b0);
  if(G.board<=0)G.over={why:'fired',t:G.t};
- else if(G.cash<-200*ci||G.debtWeeks>26)G.over={why:'bankrupt',t:G.t};
+ else if(G.cash<-200*ci*diff().credit||G.debtWeeks>26)G.over={why:'bankrupt',t:G.t};
  else if(G.year>=2030)G.over={why:'retired',t:G.t};
 }
 
@@ -434,7 +436,7 @@ function tickTimeline(){for(const [y,w,k] of TIMELINE)if(G.year===y&&G.week===w&
 function advanceWeek(){
  if(G.over)return;
  if(G.decisions.some(d=>d.block))return;
- G.t++;G.week++;if(G.week>52){G.week=1;G.year++;newYear()}
+ G._b0=G.board;G.t++;G.week++;if(G.week>52){G.week=1;G.year++;newYear()}
  tickTimeline();
  tickDevelopment();
  tickScouting();

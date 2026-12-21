@@ -87,6 +87,18 @@ main{padding:16px max(16px,2vw) 60px;max-width:1400px;margin:0 auto}
 .opt.sel{border-color:var(--acc);background:#2a1d22}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
 .kv span:nth-child(odd){color:var(--dim)}
+.tip{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--sup) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--sup) 45%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.tip p{margin:0;flex:1;font-size:15px}
+.tipi{flex:none;width:26px;height:26px;border-radius:50%;background:var(--sup);color:#071018;font-weight:700;display:grid;place-items:center}
+.nexts{border-color:var(--acc)}
+.nexts ul,.goals{list-style:none;margin:0;padding:0}
+.nexts li,.goals li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.nexts li:last-child,.goals li:last-child{border-bottom:0}
+.goals .ck{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--dim);display:grid;place-items:center;font-size:14px;color:#071018}
+.goals li.done .ck{background:var(--good);border-color:var(--good)}
+.goals li.done .sp{color:var(--dim);text-decoration:line-through}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:15px;color:var(--ink)}
+.chk input{width:20px;height:20px;flex:none;margin-top:2px}
 .mail{border-left:3px solid var(--line);padding:6px 10px;margin:6px 0}
 .mail.u{border-color:var(--acc)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}

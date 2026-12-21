@@ -13,7 +13,8 @@ function renderModal(){
 function eligibleGrid(c){
  return G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&!['talk'].includes(s.kind)&&!(s.kind==='news'&&s.fmt!=='mag')&&c+(GEN[s.g]?.len||2)<=6);
 }
-const DP_OK={morning:s=>s.fmt==='morning'||s.kind==='synd',daytime:s=>s.fmt==='daytalk'||s.g==='game'||s.kind==='synd',access:s=>s.fmt==='evening'||s.g==='game'||s.kind==='synd',late:s=>s.fmt==='late'||s.kind==='synd'};
+const SLOT_OK={morning:s=>s.fmt==='morning'||s.kind==='synd',day:s=>s.fmt==='daytalk'||s.g==='game'||s.kind==='synd',access:s=>s.fmt==='evening'||s.g==='game'||s.kind==='synd',late:s=>s.fmt==='late'||s.kind==='synd'};
+const dpOk=(k,s)=>SLOT_OK[DP[k].slot](s);
 MOD.pick=m=>{
  const cur=G.sched[m.n][m.c];const list=eligibleGrid(m.c);
  return `<h2>${NIGHTS[m.n]} ${CELLS[m.c]}</h2>${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="clear" data-n="${m.n}" data-c="${m.c}">Remove from schedule</button></p>`:''}
@@ -21,8 +22,8 @@ MOD.pick=m=>{
  <p class="small dim">Rivals here: ${G.rivals.map(r=>`${r.ab} "${esc(r.grid[m.n][m.c>>1].title)}" (${Math.round(r.grid[m.n][m.c>>1].pull)})`).join(' · ')}</p>`;
 };
 MOD.pickdp=m=>{
- const list=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&DP_OK[m.k](s));const cur=G.dp[m.k];
- return `<h2>${DP[m.k].n} daypart</h2><p class="small dim">${DP[m.k].time}, five days a week. ${m.k==='access'?'An evening newscast here wins affiliates; a game show or reruns make money.':m.k==='late'?'A late-night talk show is a cash cow if the host clicks.':m.k==='morning'?'Morning shows need a news division and co-host chemistry.':'Daytime talk and game shows live here.'}</p>
+ const list=G.shows.filter(s=>(s.status==='ready'||s.status==='air')&&dpOk(m.k,s));const cur=G.dp[m.k];
+ return `<h2>${DP[m.k].n} daypart</h2><p class="small dim">${DP[m.k].time}, five days a week. ${{access:'An evening newscast here wins affiliates; a game show or reruns make money.',late:'Late-night talk shows go here. You can run two: 11:35 and 12:35. A strong 11:35 show hands viewers to the 12:35 one.',morning:'Morning shows need a news division and co-host chemistry.',day:'Daytime talk shows, panels, game shows and reruns go here. You have three daytime hours to fill.'}[DP[m.k].slot]}</p>
  ${cur?`<p>Now: <b>${esc(S(cur)?.title)}</b> <button class="sm" data-act="cleardp" data-k="${m.k}">Remove</button></p>`:''}
  <div class="pick">${list.map(s=>`<button class="opt" data-act="placedp" data-id="${s.id}" data-k="${m.k}"><b>${esc(s.title)}</b><br><span class="tiny dim">${kindLabel(s)}</span></button>`).join('')||'<p class="dim">Nothing suitable. Develop a format in News & talk, or win syndicated reruns in Acquisitions.</p>'}</div>`;
 };
@@ -128,7 +129,7 @@ MOD.tdev=()=>{
  ${d.fmt==='daytalk'?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="td-tab" ${d.tabloid?'checked':''} data-act-input="tdtab" style="width:20px;height:20px"> Tabloid confrontation format (huge in the 90s; FCC heat and advertiser boycotts)</label>`:''}
  <h4>Seats</h4><div class="row">${H.map(h=>`<div class="opt sel">${tface(h,36)}<span class="small"><b>${esc(h.name)}</b><br><span class="tiny">${esc(h.arch)}</span></span><button class="sm ghost" data-act="tdunseat" data-t="${h.id}" aria-label="Remove">✕</button></div>`).join('')||'<span class="dim">Empty</span>'}</div>
  ${d.test?`<div class="card" style="margin-top:10px;background:var(--bg2)"><b>Test broadcast: ${d.test.score}/100</b><ul>${d.test.notes.map(n=>`<li class="small">${esc(n)}</li>`).join('')}</ul></div>`:''}
- <div class="row" style="margin-top:10px"><button data-act="tdtest" ${H.length<f.seats[0]?'disabled':''}>Tape a test broadcast (${fm(0.15*costInf())})</button><button class="pri" data-act="tdlaunch" ${H.length<f.seats[0]?'disabled':''}>Launch${f.dp?' in '+DP[f.dp].n:' (to shelf)'}</button></div>
+ <div class="row" style="margin-top:10px"><button data-act="tdtest" ${H.length<f.seats[0]?'disabled':''}>Tape a test broadcast (${fm(0.15*costInf())})</button><button class="pri" data-act="tdlaunch" ${H.length<f.seats[0]?'disabled':''}>Launch${f.dp?(Object.keys(DP).some(k=>DP[k].slot===f.dp&&!G.dp[k])?' into a free '+SLOT_N[f.dp]+' slot':' (all '+SLOT_N[f.dp]+' slots full: goes to the shelf)'):' (to shelf)'}</button></div>
  ${H.length<f.seats[1]?`<h4 style="margin-top:14px">Available ${kinds.join(' / ')}s</h4><div class="pick">${pool.map(t=>`<button class="opt" data-act="tdseat" data-t="${t.id}">${tface(t,40)}<span><b>${esc(t.name)}</b>${t.net==='scout'?' <span class="pill">prospect</span>':''}<br><span class="tiny dim">${esc(t.arch)} · fame ${stars(t.fame)}<br>${t.known.skill?`Credibility ${stars(t.cred)} · warmth ${stars(t.warmth)} · comedy ${stars(t.comedy)}`:'Untested'} · ${fm(t.pay)}/wk</span></span></button>`).join('')}</div>`:''}`;
 };
 MOD.host=m=>{
@@ -143,4 +144,36 @@ MOD.over=()=>{
  return `<h2>${why}</h2><p>${esc(G.player.name)} ran ${esc(G.net.name)} from March 1985 to ${dateLabel()}.</p>
  <div class="kv"><span>Final clearance</span><span>${pct(clearance())}</span><span>Cash</span><span>${fm(G.cash)}</span><span>Emmys</span><span>${G.emmys}</span><span>Peabodys</span><span>${G.peabodys}</span><span>Biggest hit</span><span>${best?esc(best.title)+' (peak '+f1(best.peak)+')':'—'}</span><span>Prestige</span><span>${Math.round(G.prestige)}</span><span>Dividends paid to parent</span><span>${fm(G.dividends||0)}</span></div>
  <p style="margin-top:14px"><button class="pri" data-act="newgame">Start a new career</button></p>`;
+};
+MOD.help=()=>{
+ const o=G.opts||{};
+ const gl=[['Rating / share','Rating is the % of all TV homes watching. Share is the % of homes with the TV on that picked you.'],['18–49','Viewers aged 18 to 49. Advertisers pay most for them, so this number drives your ad money.'],['Clearance','How much of the country has a local station carrying you. Every show\'s audience is multiplied by it.'],['Lead-in','A strong show passes viewers to the next show that night, especially a similar genre.'],['Upfront','Each May you pre-sell ads for the fall at a guaranteed 18–49 rating.'],['Make-goods','If a show misses the upfront guarantee, you owe advertisers free ad spots.'],['Scatter','Ads sold week by week at market price, outside the upfront deal.'],['Sweeps','Four weeks in Feb, May, Jul and Nov when ratings set local ad prices. Air your best stuff then.'],['Board confidence','If it hits 0 you are fired. Profit, growth, hits and awards raise it.'],['Live+3 / Live+7','From the 2000s, viewers watching on a DVR within 3 or 7 days count, but advertisers value live viewing most.']];
+ return `<h2>Help & settings</h2>
+ <h3>Settings</h3>
+ <label for="o-diff">Difficulty</label><select id="o-diff" data-opt="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${(o.diff||'normal')===k?'selected':''}>${v.n}: ${v.d}</option>`).join('')}</select>
+ <label class="chk"><input type="checkbox" data-opt="autoMemo" ${o.autoMemo?'checked':''}> Staff handle routine memos for me. Big decisions (holdouts, breaking news, rescues, renewals) still come to you.</label>
+ <label class="chk"><input type="checkbox" data-opt="tips" ${tipsOn()?'checked':''}> Show a tip at the top of each tab</label>
+ <h3 style="margin-top:16px">How to play, in six steps</h3>
+ <ol class="small">
+ <li><b>Fill the schedule.</b> In <b>Schedule & sweeps</b>, click a slot and pick a show. You start with old movies and reruns.</li>
+ <li><b>Make new shows.</b> In the <b>Writers' room</b>, issue a mandate. Weeks later, pick a pitch, cast it, shoot a pilot, then order it to series.</li>
+ <li><b>Add cheap weekday shows.</b> In <b>News & talk</b>, build a talk show. It fills a daytime or late-night slot five days a week.</li>
+ <li><b>Grow your reach.</b> In <b>Affiliates & sales</b>, tour stations. Hits and a news division make stations switch to you.</li>
+ <li><b>Press Next week.</b> Read the ratings on the Exec desk. Cancel shows that lose money; renew the ones that win.</li>
+ <li><b>Change with the times.</b> What works in 1985 stops working later: watch the Media landscape card and the trade press.</li></ol>
+ <h3 style="margin-top:16px">Words you'll see</h3>
+ <div class="kv small">${gl.map(([a,b])=>`<span><b>${a}</b></span><span>${b}</span>`).join('')}</div>
+ <p style="margin-top:14px"><button class="pri" data-act="close">Back to the game</button></p>`;
+};
+MOD.tprof=m=>{
+ const t=T(m.id);if(!t)return '<p>That person is no longer in the business.</p>';
+ const cr=credits(t);const where=t.net==='P'?(t.deal==='holding'?'Holding deal with us':'Under contract with us'):typeof t.net==='number'?`Under contract at ${G.rivals[t.net].ab}`:t.net==='scout'?'Scouted prospect':t.net==='gone'?'Retired':'Free agent';
+ const gr=t.grudges.map(T).filter(Boolean);
+ const sk=t.known.skill?(t.kind==='anchor'?t.cred:t.kind==='host'?t.comedy*0.5+t.warmth*0.5:t.skill):null;
+ return `<div class="row">${tface(t,80)}<div class="sp"><h2 style="margin:0">${esc(t.name)}</h2><div class="small dim">${tRole(t)} · ${t.kind==='actor'?esc(t.style):t.kind==='writer'?esc(t.temper):esc(t.arch)} · age ${t.age}</div><div class="small">${where}${t.net==='P'?` · ${t.contract} weeks left · ${fm(t.pay)}/wk`:` · asks ${fm(t.pay)}/wk`}</div></div></div>
+ <div class="kv" style="margin-top:12px"><span>Fame</span><span>${stars(t.fame)}</span><span>Talent</span><span>${sk==null?'Unknown until they work for you or screen-test':stars(sk)}</span><span>Morale</span><span>${pct(t.morale)}</span><span>Ego</span><span>${t.ego>0.75?'Big':t.ego>0.45?'Normal':'Low'}</span><span>Agent</span><span>${esc(t.agent||'None')}</span></div>
+ <h3 style="margin-top:14px">Now</h3><p class="small">${talentSummary(t)}</p>
+ <h3>Work with ${esc(G.net.name)}</h3>${cr.length?`<ul class="small">${cr.map(c=>`<li>${c.txt}</li>`).join('')}</ul>`:'<p class="small dim">Nothing yet.</p>'}
+ ${gr.length?`<h3>Grudges</h3><p class="small">Can't stand ${gr.map(g=>esc(g.name)).join(', ')}.</p>`:''}
+ <p><button class="pri" data-act="close">Close</button></p>`;
 };
