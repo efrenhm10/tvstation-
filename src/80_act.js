@@ -1,0 +1,198 @@
+// ================= ACTIONS =================
+function save(){try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
+function spend(x,what){if(G.cash-x<-60*costInf()){toast('The board won\'t approve that: we are past our credit line.');return false}G.cash-=x;return true}
+function placeShow(id,n,c){
+ const s=S(id);const len=GEN[s.g]?.len||2;
+ unschedule(id);
+ for(let k=c;k<c+len;k++){const o=G.sched[n][k];if(o&&o!==id){unschedule(o)}}
+ for(let k=c;k<c+len;k++)G.sched[n][k]=id;
+ for(const k in G.dp)if(G.dp[k]===id)G.dp[k]=null;
+ s.status='air';
+}
+function offerAccept(t,p){
+ if(t.noncompete>0)return 'Still under a non-compete for '+t.noncompete+' more weeks.';
+ if(p.declined?.[t.id])return 'Already passed on this project.';
+ if(t.net==='P'||t.net==='scout')return true;
+ if(t.tier==='U'||t.tier==='C')return true;
+ let c=0.35+G.prestige/150+(G.player.bg==='agent'?0.15:0)+(p.fmt!=='series'?0.35:0)+(G.year>=2010?0.15:0);
+ if(t.style==='Movie star'&&p.fmt==='series'&&G.year<2005)c-=0.45;
+ if(typeof t.net==='number')c=0.55+(p.fmt!=='series'?0.2:0);
+ if(chance(c))return true;
+ (p.declined||(p.declined={}))[t.id]=1;return 'declined';
+}
+const ACT={
+ cc:d=>{UI.cc[d.k]=+d.v;renderTitle()},
+ start:()=>{const c=UI.cc;if(!c.name.trim()||!c.net.trim()){toast('Give yourself and your network a name');return}
+  newGame({seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
+  UI.tab='desk';save();render()},
+ load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));render()}catch(e){toast('Could not load the save')}},
+ newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
+ tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
+ close:()=>closeM(),
+ adv:d=>{
+  const before=G.decisions.length;let k=0;
+  const max=d.n==='ms'?30:+d.n;
+  while(k<max){advanceWeek();k++;if(G.over||G.decisions.some(x=>x.block)||UI.pendingModal)break;if(k<max&&G.decisions.length>before)break;if(d.n==='ms'&&MILESTONES.some(m=>m[0]===G.week))break}
+  save();render();
+  if(k>1)toast(`Advanced ${k} weeks`);
+ },
+ dec:d=>{resolveDecision(d.id,+d.i);save();render()},
+ pick:d=>openM('pick',{n:+d.n,c:+d.c}),
+ pickdp:d=>openM('pickdp',{k:d.k}),
+ place:d=>{placeShow(d.id,+d.n,+d.c);closeM();save()},
+ clear:d=>{unschedule(G.sched[+d.n][+d.c]);closeM();save()},
+ placedp:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&S(old))S(old).status='ready';closeM();save()},
+ cleardp:d=>{const old=G.dp[d.k];G.dp[d.k]=null;if(old&&S(old))S(old).status='ready';closeM();save()},
+ hold:d=>{
+  if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}
+  const s=S(d.id);s.hold=!s.hold;render()},
+ stunt:d=>{const s=S(d.id);if(!spend(0.4*costInf()))return;s.stunt=G.t+1;s.buzz=clamp(s.buzz+0.06);toast('Stunt booked for next week');save();render()},
+ syndsell:d=>{const s=S(d.id);const share=(G.flags.finsyn||G.sched.flat().filter(Boolean).length<=30)?1:0.5;const lump=s.totalEps*Math.max(s.peak,1)*0.18*adInf()*(0.5+s.broad)*(s.epsynd?1.25:1)*share*(G.flags.libSold>G.t?0.6:1);G.cash+=lump;s.synd=true;press('Broadcast Ledger',`"${s.title}" sold into syndication for ${fm(lump)}`);mail('Business affairs','Syndication sale: '+s.title,`Local stations will air reruns five days a week. We banked ${fm(lump)}${share<1?' (half, since the fin-syn rules still limit our backend)':''}.`);save();render()},
+ cancel:d=>{const s=S(d.id);unschedule(d.id);s.status='cancelled';for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null;t.deal=null}}const w=T(s.writerId);if(w){w.showId=null;w.net='free'}press('Broadcast Ledger',`${G.net.name} cancels "${s.title}"`);render();save()},
+ rv:d=>{UI.rv=+d.i;render()},
+ blind:d=>{const a=G.auctions.find(x=>x.id===d.id);const v=+$('bid-'+d.id).value;if(!(v>=a.min)){toast('Minimum bid is '+fm(a.min));return}if(v>G.cash+40){toast('Too rich for the board');return}a.playerBid=v;toast('Sealed bid submitted: '+fm(v));save();render()},
+ room:d=>{const a=G.auctions.find(x=>x.id===d.id);UI.modal={t:'room',id:d.id,a};renderModal()},
+ roomraise:d=>{const a=UI.modal.a;auctionStep(a,'raise');save();renderModal()},
+ roomdrop:d=>{const a=UI.modal.a;auctionStep(a,'drop');save();renderModal()},
+ develop:d=>openM('develop',{id:d.id}),
+ devgo:d=>{
+  const p=G.props.find(x=>x.id===d.id);const w=T($('d-w').value);if(!w){toast('Pick a writer');return}
+  const fmt=$('d-fmt').value,tier=+$('d-tier').value,fid=+$('d-fid').value/100;
+  if(!spend(mandFee(w)))return;
+  const flaws=chance(0.5)?[{...pick(FLAWS),known:false}]:[];if(p.short&&fmt==='series')flaws.push({t:'Source material is too thin for multiple seasons',fx:{fatigue:1},known:true});
+  const pj={id:uid('pj'),title:p.title,g:p.g,tone:p.tone,hook:p.label+' by '+p.author,src:p.type,fmt,stage:'script',until:G.t+(fmt==='series'?ri(3,5):ri(2,4)),writerId:w.id,tier,fid,notes:[],flaws,
+   script:clamp(p.q*0.6+w.skill*0.4+rnd(-0.05,0.05)),broad:clamp((p.tone==='broad'?0.66:p.tone==='soapy'?0.6:0.45)+(0.5-fid)*0.25),youth:GEN[p.g].youth,edge:clamp(GEN[p.g].edge+(p.tone==='prestige'?15:p.tone==='soapy'?12:-10),0,100),rep:20+(G.flags.inclusive?15:0),buzz:p.buzz,
+   author:{name:p.author,happy:fid},propQ:p.q,pot:p.pot*(p.short&&fmt!=='series'?1.06:1),cast:{},tvmType:fmt==='series'?null:'adapt',srcG:fmt==='series'?null:'tvm'};
+  G.props=G.props.filter(x=>x!==p);G.projects.push(pj);
+  if(fid<0.35)press('The Coast Wire',`Author ${p.author} "worried" about ${G.net.name}'s plans for "${p.title}"`);
+  UI.tab='dev';closeM();save();toast('Script commissioned')},
+ option:d=>{const p=G.props.find(x=>x.id===d.id);if(!spend(p.cost))return;p.optioned=true;toast('Optioned "'+p.title+'"');save();render()},
+ exec:d=>{const e=G.execs.find(x=>x.id===d.id);e.task=$('ex-'+d.id).value;e.until=G.t+ri(2,3);save();render()},
+ hireexec:()=>{if(!spend(0.3*costInf()))return;G.execs.push({id:uid('e'),name:pick(FIRST)+' '+pick(LAST),eye:rnd(0.3,0.85)+(G.player.bg==='theater'?0.15:0),task:null,until:0});save();render()},
+ mandate:()=>{
+  const M=UI.mand;const w=T($('m-w').value);if(!w){toast('Pick a writer');return}
+  if(!spend(mandFee(w)))return;
+  const wk=w.tier==='A'?ri(3,4):w.tier==='U'?ri(4,6):ri(3,5);
+  const hook=(HOOKS[M.g]||['Original concept'])[+M.hook]||'Original concept';
+  const tvm=M.fmt!=='series';
+  G.projects.push({id:uid('pj'),title:'',g:M.g,tone:M.tone,hook,src:'mandate',fmt:M.fmt,stage:'writing',until:G.t+wk,writerId:w.id,tier:+M.tier,fid:0.5,notes:[],flaws:[],cast:{},pot:w.tier==='U'?rnd(0.8,1.3):rnd(0.95,1.08),tvmType:M.fmt==='tvm'?M.tvmType:M.fmt==='backdoor'?'drama':null,srcG:tvm?'tvm':null});
+  toast(`${w.name} is breaking story. Pitches in ${wk} weeks.`);save();render()},
+ pitches:d=>openM('pitches',{id:d.id,sel:0}),
+ pitchsel:d=>{UI.modal.sel=+d.i;renderModal()},
+ pitchgo:d=>{
+  const p=PJ(d.id);const pi=p.pitches[UI.modal.sel||0];const w=T(p.writerId);
+  Object.assign(p,{title:p.fmt==='tvm'?genTitle('tvm'):pi.title,log:pi.log,script:pi.script,flaws:pi.flaws,broad:pi.broad,youth:pi.youth,edge:pi.edge,rep:pi.rep,buzz:pi.buzz});
+  for(const n of NOTES){if($('note-'+n.id)?.checked){p.notes.push(n.id);for(const k of ['broad','youth','buzz'])if(n.fx[k])p[k]=clamp(p[k]+n.fx[k]);if(n.fx.edge)p.edge=clamp(p.edge+n.fx.edge,0,100);if(n.fx.rep)p.rep=clamp(p.rep+n.fx.rep,0,100);if(w)w.morale=clamp(w.morale+n.m)}}
+  if(p.notes.length>2&&w)toast(w.name+' is furious about the notes');
+  p.stage='casting';p.pitches=null;closeM();save()},
+ cast:d=>openM('cast',{id:d.id}),
+ castrole:d=>{UI.modal.role=d.r;renderModal()},
+ castpool:d=>{UI.modal.role=d.r;UI.modal.pool=d.p;renderModal()},
+ audition:d=>{const p=PJ(d.id);if(!spend(0.03*costInf()))return;const host=d.r==='host';
+  const ids=[];for(let i=0;i<4;i++){const t=mkTalent(host?'host':'actor','U');ids.push(t.id);(p.tape||(p.tape={}))[t.id]=clamp((host?t.warmth*0.5+t.comedy*0.5:t.skill)+rnd(-0.22,0.22))}
+  (p.aud||(p.aud={}))[d.r]=ids;renderModal()},
+ castpick:d=>{
+  const p=PJ(d.id),t=T(d.t);const r=offerAccept(t,p);
+  if(r==='declined'){toast(`${t.name}'s agent passes`);renderModal();return}
+  if(r!==true){toast(r);return}
+  if(typeof t.net==='number'){const fee=t.pay*8;if(!spend(fee))return;press('Broadcast Ledger',`${G.net.name} poaches ${t.name} from ${G.rivals[t.net].ab}`);t.net='free';t.pay*=1.4}
+  if(t.net==='scout'){t.net='free';t.known.skill=true}
+  p.cast[d.r]=t.id;
+  // creator veto battles
+  const w=T(p.writerId);
+  if(t.kind==='actor'&&(p.tone==='prestige'||p.propQ)&&(t.style==='Teen idol'||(t.fame>0.6&&t.skill<0.5))){
+   if(w)w.morale=clamp(w.morale-0.2);p.qAdj=(p.qAdj||0)-0.05;p.buzz=clamp((p.buzz||0)+0.08);
+   if(p.author){p.author.happy=clamp(p.author.happy-0.3);press('The Coast Wire',`Author ${p.author.name} slams casting of ${t.name} in "${p.title}"`)}
+   toast('The showrunner is livid about this casting'+(p.author?' and the author is talking to the press':''));
+  }
+  if(Object.values(p.cast).some(id=>id!==t.id&&t.grudges.includes(id)))toast('Warning: '+t.name+' has a known grudge with someone in this cast');
+  const next=rolesFor(p).find(x=>!p.cast[x]);if(next)UI.modal.role=next;
+  save();renderModal()},
+ chemread:d=>{const p=PJ(d.id);if(!spend(0.03*costInf()))return;const a=T(p.cast.lead),b=T(p.cast.co);p.chemRead=chem(a,b);a.known.skill=b.known.skill=true;save();renderModal()},
+ shoot:d=>{const p=PJ(d.id);const c=shootCost(p);if(!spend(c))return;p.stage='shooting';p.until=G.t+(p.rush?3:p.fmt==='series'?3:p.fmt==='mini'?6:4);toast(`Cameras rolling on "${p.title}"`);save();render()},
+ test:d=>openM('test',{id:d.id}),
+ order:d=>{const p=PJ(d.id);const s=orderSeries(p,+d.n);toast(`"${s.title}" ordered: schedule it from the shelf`);closeM();save()},
+ reshoot:d=>{const p=PJ(d.id);if(!spend(shootCost(p)*0.5))return;p.qAdj=(p.qAdj||0)+0.04;const w=T(p.writerId);if(w)w.morale=clamp(w.morale-0.05);p.stage='shooting';p.until=G.t+2;closeM();save()},
+ scrap:d=>{const p=PJ(d.id);G.projects=G.projects.filter(x=>x!==p);if(UI.modal)closeM();else render();save()},
+ scout:d=>{const s=G.scouts.find(x=>x.id===d.id);s.task=$('sc-'+d.id).value;s.until=G.t+ri(2,3);save();render()},
+ hirescout:()=>{if(!spend(0.25*costInf()))return;G.scouts.push({id:uid('s'),name:pick(FIRST)+' '+pick(LAST),skill:rnd(0.3,0.85),task:null,until:0});save();render()},
+ screen:d=>{const t=T(d.id);if(!spend(0.02*costInf()))return;t.known.skill=true;t.known.scandal=true;t.tested=G.t;mkTraits(t);save();render()},
+ release:d=>{const t=T(d.id);t.net='free';t.deal=null;t.contract=0;save();render()},
+ tk:d=>{UI.talentKind=d.k;render()},
+ foundnews:()=>{const c=25*costInf()*(G.player.bg==='news'?0.75:1);if(!spend(c))return;G.news={bureaus:1,intl:0,mandate:30};G.cred=clamp(G.cred+8,0,100);press('Broadcast Ledger',`${G.net.name} launches a national news division`);mail('News division','We are a news network now','Bureaus are open in New York, Washington and Los Angeles. Develop a morning show or evening newscast in News & talk. Affiliates are already calling.');save();render()},
+ bureau:d=>{const c=(d.k==='intl'?6:4)*costInf();if(!spend(c))return;G.news[d.k]++;save();render()},
+ tdev:d=>{const f=FMT[d.k];UI.tdev={fmt:d.k,hosts:[],tabloid:false,test:null,title:{morning:pick(['Rise & Shine America','The Morning Desk','Sunrise USA','Wake Up, America','Coffee & Headlines']),evening:`${G.net.ab} Evening Report`,late:'Late Show',daytalk:pick(['The Afternoon Table','The Daily Chat','Straight Talk','Speak Easy']),mag:pick(TT.mag)}[d.k]};openM('tdev')},
+ tdevopen:()=>openM('tdev'),
+ tdseat:d=>{const t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');renderModal();return}if(r!==true){toast(r);return}if(t.net==='scout'){t.net='free';t.known.skill=true}UI.tdev.hosts.push(t.id);UI.tdev.test=null;
+  if(UI.tdev.fmt==='late'&&UI.tdev.hosts.length===1)UI.tdev.title=pick([`Late Night with ${t.name}`,`${t.name.split(' ')[1]} After Dark`,`The ${t.name} Show`,`Tonight with ${t.name.split(' ')[0]}`]);
+  if(UI.tdev.fmt==='daytalk'&&UI.tdev.hosts.length===1&&chance(0.5))UI.tdev.title=t.name.split(' ')[0]+'!';
+  renderModal()},
+ tdunseat:d=>{UI.tdev.hosts=UI.tdev.hosts.filter(x=>x!==d.t);UI.tdev.test=null;renderModal()},
+ tdtest:()=>{if(!spend(0.15*costInf()))return;const d=UI.tdev;d.title=$('td-title').value||d.title;const H=d.hosts.map(T);const tmp={hosts:d.hosts,fmt:d.fmt,buzz:0.2,edge:d.tabloid?60:20,tabloid:d.tabloid,war:0};
+  const notes=[];for(const [a,b] of pairs(H)){const c=chem(a,b);if(c<-0.2)notes.push(`${a.name} constantly interrupts ${b.name}.`);else if(c>0.3)notes.push(`Real warmth between ${a.name} and ${b.name}: viewers want to have breakfast with them.`)}
+  if(avg(H.map(h=>h.warmth))<0.45)notes.push('The panel feels too stiff and rehearsed.');
+  if(H.length>1&&H[1].warmth+H[1].skill>H[0].warmth+H[0].skill&&H[0].pay>H[1].pay)notes.push(`Audiences love ${H[1].name} way more than your expensive lead, ${H[0].name}.`);
+  for(const h of H){if(h.cred>0.75&&FMT[d.fmt].news)notes.push(`Viewers instantly trust ${h.name}.`);if(h.comedy>0.8&&!FMT[d.fmt].news)notes.push(`${h.name}'s monologue killed.`);if(h.arch==='Provocative firebrand')notes.push(`${h.name} split the room: half loved, half walked out.`);h.known.skill=true}
+  if(new Set(H.map(h=>h.arch)).size<H.length)notes.push('Two hosts play the same role; the table feels redundant.');
+  if(!notes.length)notes.push('Solid but forgettable.');
+  d.test={score:Math.round(clamp(talkPull(tmp)/80)*100),notes};renderModal()},
+ tdlaunch:()=>{const d=UI.tdev;d.title=$('td-title')?.value||d.title;const f=FMT[d.fmt];
+  const s=mkShow({title:d.title,g:d.fmt==='mag'?'mag':'mag',kind:f.news?'news':'talk',fmt:d.fmt,hosts:[...d.hosts],eps:9999,buzz:0.2+(d.test?0.05:0),edge:d.tabloid?62:d.fmt==='late'?35:15,youth:d.fmt==='late'?0.65:d.fmt==='daytalk'?0.4:0.35,tone:'broad'});
+  s.tabloid=d.tabloid;
+  for(const id of d.hosts){const t=T(id);t.net='P';t.deal='series';t.showId=s.id;t.contract=156}
+  if(f.dp){const old=G.dp[f.dp];if(old&&S(old))S(old).status='ready';G.dp[f.dp]=s.id;s.status='air'}
+  press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(`"${s.title}" ${f.dp?'is on the air':'is on the shelf; schedule it in primetime'}`)},
+ replhost:d=>openM('host',{id:d.id,h:d.h}),
+ addhost:d=>openM('host',{id:d.id,h:null}),
+ hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
+  if(d.h){const old=T(d.h);if(old){fire(old);if(old.fame>0.45||old.warmth>0.7){s.buzz=clamp(s.buzz-0.06);press('The Coast Wire',`Fans launch campaign to bring back ${old.name} to "${s.title}"`);mail('Viewer mail',`Fans demand ${old.name} back`,'Thousands of letters. The tabloids are calling it a betrayal.')}}}
+  t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.hosts.push(t.id);s.war=s.war>G.t?s.war-6:0;closeM();save()},
+ tour:d=>{const m=G.markets[+d.i];if(!spend((m.group?0.3:0.15)*costInf()))return;m.interest=clamp(m.interest+rnd(10,20)*(G.player.style==='diplomat'?1.3:1),0,100);m.cd=8;toast(`Station owners in ${m.n} enjoyed the steak dinner`);save();render()},
+ comp:d=>{const m=G.markets[+d.i];m.comp+=0.03*costInf()*(m.group?2:1);m.interest=clamp(m.interest+22,0,100);toast(`Compensation offered in ${m.n}: +${fm(0.03*costInf()*(m.group?2:1))}/wk`);save();render()},
+ buy:d=>{const m=G.markets[+d.i];const price=m.hh*14*costInf();if(!spend(price))return;m.cl=1;m.oo=true;m.trust=100;press('Broadcast Ledger',`${G.net.name} buys a station in ${m.n}`);save();render()},
+ renew:()=>{
+  const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
+  for(const s of list){const v=$('rn-'+s.id)?.value;if(!v||v==='keep')continue;
+   if(v==='cancel'){ACT.cancel({id:s.id});continue}
+   s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
+   if(s.ss.n&&s.ss.r/s.ss.n>0&&s.last&&(s.last.rel||0)>0.27){s.costMult*=1.15;mail('Business affairs',`"${s.title}" is a hit, and everyone knows it`,'Agents, the studio and the guilds want their share. Next season costs 15% more per episode.')}
+   const w=T(s.writerId);s.q=clamp(s.q+rnd(-0.05,0.03)+(w?(w.skill-0.6)*0.05:-0.03));
+   for(const id of s.cast){const t=T(id);if(t){t.pay=Math.max(t.pay*1.08,askPay(t)*0.85);if(+v>=22&&G.year>=2013&&t.tier==='A')t.morale=clamp(t.morale-0.1)}}
+  }
+  UI.modal=null;$('modal').classList.remove('on');save();render();toast('Renewal decisions locked')},
+ upf:d=>{UI.modal.f=+d.f;UI.modal.g=d.g;renderModal()},
+ upgo:d=>{const proj=projectedDemo();const lv={cons:[0.85,1],proj:[1,1.12],aggr:[1.2,1.25]}[d.g];const fr=+d.f;
+  const from=G.t+(38-G.week);G.upfront=fr>0&&proj>0.05?{frac:fr,guar:proj*lv[0]*0.92,price:upfrontPrice(lv[1]),from,to:from+52}:null;
+  if(G.upfront){G.adConf=clamp(G.adConf+3,0,100);press('Madison Ave Weekly',`${G.net.name} books ${pct(fr)} of its inventory at the upfronts`)}
+  UI.modal=null;$('modal').classList.remove('on');save();render()},
+ show:d=>openM('show',{id:d.id}),
+};
+function onInput(e){
+ const el=e.target;
+ if(el.dataset.cc){const k=el.dataset.cc;let v=el.value;if(['age','hair','seed'].includes(k))v=+v;if(k==='gl')v=v==='1';UI.cc[k]=v;
+  if(k==='age')$('ccage').textContent=v;
+  $('ccface').innerHTML=face(UI.cc,96);document.querySelector('.title .art').innerHTML=crt();
+  if(k==='bg')$('ccbg').textContent=BACKGROUNDS[v].d;if(k==='style')$('ccst').textContent=MGMT[v].d;return}
+ if(el.dataset.m&&e.type==='change'){const k=el.dataset.m;UI.mand[k]=el.value;if(k==='g'){UI.mand.hook=0;if(!SCRIPTED.includes(el.value))UI.mand.fmt='series'}render();return}
+ if(el.dataset.actInput==='mandate'){G.news.mandate=+el.value;$('manl').textContent=G.news.mandate<35?'Hard-hitting investigative':G.news.mandate>65?'Tabloid & sensational':'Balanced';if(e.type==='change')save();return}
+ if(el.dataset.actInput==='tdtab'){UI.tdev.tabloid=el.checked;UI.tdev.test=null;return}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ if(b.tagName==='A')e.preventDefault();
+ const f=ACT[b.dataset.act];if(!f)return;
+ try{f(b.dataset,b)}catch(err){console.error(err);toast('Something went wrong: '+err.message)}
+});
+document.addEventListener('input',onInput);
+document.addEventListener('change',onInput);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal'&&UI.modal&&!['renewals','upfront','over'].includes(UI.modal.t))closeM()});
+
+// ================= BOOT =================
+window.__ptu={get G(){return G},UI,ACT,advanceWeek,newGame,resolveDecision,EVT,render};
+function boot(data){
+ if(data&&data.G&&data.G.v){G=data.G;UI.tab=data.tab||'desk'}
+ render();
+}
+window.claude?.hot?.snapshot?.(()=>G?{G,tab:UI.tab}:{});
+if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data??{});
