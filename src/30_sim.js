@@ -92,6 +92,7 @@ const affBase=clr=>clr**2.5*3+0.03; // network compensation & distribution grow 
 function airedCells(){const m={};for(let n=0;n<7;n++)for(let c=0;c<6;c++){const id=G.sched[n][c];if(id)(m[id]||(m[id]=[])).push([n,c])}return m}
 
 // ================= WEEKLY SIMULATION =================
+function ssAdd(s,o){const q=s.ss;q.rel=(q.rel||0)+(o.rel||0);q.ups=(q.ups||0)+(o.ups||0);q.rev=(q.rev||0)+(o.rev||0);q.cost=(q.cost||0)+(o.cost||0);q.l7=(q.l7||0)+(o.l7||o.rating);q.sh=(q.sh||0)+(o.share||0)}
 function simulateWeek(){
  const strike=G.strike&&G.strike.until>G.t;
  const clr=clearance();
@@ -201,10 +202,10 @@ function simulateWeek(){
   const s=S(id),o=res.shows[id];
   s.last={...o,t:G.t,isNew:s._new};
   s.hist.push({t:G.t,r:o.rating,d:o.demo});if(s.hist.length>60)s.hist.shift();
-  s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;
+  s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;ssAdd(s,o);
   s.peak=Math.max(s.peak,o.rating);
  }
- for(const k in res.dp){const o=res.dp[k],s=S(o.id);s.last={...o,t:G.t,dp:k,isNew:true};s.hist.push({t:G.t,r:o.rating,d:o.demo});if(s.hist.length>60)s.hist.shift();s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;s.peak=Math.max(s.peak,o.rating)}
+ for(const k in res.dp){const o=res.dp[k],s=S(o.id);s.last={...o,t:G.t,dp:k,isNew:true};s.hist.push({t:G.t,r:o.rating,d:o.demo});if(s.hist.length>60)s.hist.shift();s.ss.r+=o.rating;s.ss.d+=o.demo;s.ss.n++;s.ss.profit+=o.rev-o.cost;ssAdd(s,o);s.peak=Math.max(s.peak,o.rating)}
  // rival rows for ticker
  res.rivalAvg=res.rivals.map(a=>avg(a));
  G.last=res;

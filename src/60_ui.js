@@ -153,7 +153,7 @@ TABV.desk=()=>{
  <p class="small dim" style="margin-top:10px">Emmys won: ${G.emmys} · Peabodys: ${G.peabodys} · Seasons on air: ${G.year-1985}</p></div>
  <div class="card ${G.decisions.length?'hot':''}"><h3>Corporate & FCC desk ${G.decisions.length?`<span class="pill r">${G.decisions.length} need sign-off</span>`:''}</h3>
  ${G.decisions.length?G.decisions.slice(0,3).map(decCard).join('')+(G.decisions.length>3?`<p><a href="#" data-act="tab" data-t="inbox">${G.decisions.length-3} more in the inbox</a></p>`:''):'<p class="dim">No memos waiting. Unanswered memos are decided by your staff after three weeks.</p>'}</div></div>
- <div class="card" style="margin-top:14px"><h3>Live Nielsen ratings: last week</h3>
+ <div class="card" style="margin-top:14px"><div class="row"><h3 style="margin:0">Live Nielsen ratings: last week</h3><span class="sp"></span>${G.last?'<button class="sm" data-act="report">Season report & recommendations</button>':''}</div>
  ${rows?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Slot</th><th class="n">Rating / share</th><th class="n">18–49</th><th class="n">Live → L+7</th><th class="n">Upscale</th><th class="n">Weekly P&L</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="dim">Nothing aired yet. Open <a href="#" data-act="tab" data-t="sched">Schedule & sweeps</a> and fill a night.</p>'}
  ${F?`<p class="small dim">Primetime average ${f1(F.avgRating)} household rating · ${f1(F.D)} in 18–49 (${salesMetric()} currency) · revenue ${fm(F.rev)} vs costs ${fm(F.cost)}${F.mgUsed>0.5?` · ${Math.round(F.mgUsed)} spots used for make-goods`:''}</p>`:''}</div>
  <div class="g2" style="margin-top:14px">
@@ -195,7 +195,7 @@ TABV.sched=()=>{
  <div class="scroll"><div class="sched">${grid}</div></div>
  <h4 style="margin-top:14px">Weekday time slots (Monday to Friday)</h4><p class="tiny dim">Three daytime hours and two late-night hours, so you can run several talk shows at once.</p><div class="dps">${dps}</div></div>
  <div class="g2" style="margin-top:14px">
- <div class="card"><h3>Shelf & on-air controls</h3>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
+ <div class="card"><div class="row"><h3 style="margin:0">Shelf & on-air controls</h3><span class="sp"></span><button class="sm pri" data-act="report">Season report</button></div>${shelf.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Status</th><th>Episodes</th><th></th></tr></thead><tbody>${shelf.map(s=>{
   const canStunt=sw&&s.status==='air'&&s.stunt!==G.t+1&&s.kind!=='synd'&&s.kind!=='movie';
   const canSynd=s.owned&&!s.synd&&s.totalEps>=88;
   return `<tr><td>${gdot(s.g)}<a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td>${s.status==='air'?esc(showSlot(s)):(()=>{const a=s.kind==='synd'?null:slotAdvice(s,1)[0];return `On the shelf${a?`<div class="tiny">Best: ${slotName(a)}</div><button class="sm pri" data-act="place" data-id="${s.id}" data-n="${a.n}" data-c="${a.c}">Put it there</button>`:''}`})()}</td><td>${s.kind==='synd'?'Library':s.kind==='tvm'?(s.aired>=s.eps?'Aired (repeat)':'Unaired'):`${s.aired}/${s.eps}${s.kind==='scripted'?' · S'+s.season:''}`}</td><td><div class="row" style="gap:4px">
@@ -450,4 +450,55 @@ function dpAdvice(fmt){
  const ks=Object.keys(DP).filter(k=>DP[k].slot===sl);
  const r=ks.map(k=>{const rv=G.rivals.map(x=>x.dp[k]||50);const est=compete(55,rv,DP[k].hut*era('hut')/0.62).rating;const w=Math.min(...rv);return {k,est,why:[w<50?'rivals are weak here':Math.min(...rv)>65?'strong rival shows':'',DP[k].hut>=0.22?'big audience':DP[k].hut<=0.12?'small but young audience':''].filter(Boolean)}}).sort((a,b)=>b.est-a.est);
  return `<p class="small"><b>Best slot for this format:</b> ${r.map((o,i)=>`${i?'':'<b>'}${DP[o.k].time}${i?'':'</b>'}${G.dp[o.k]?' (taken)':''}${o.why.length?` <span class="tiny dim">(${o.why.join(', ')})</span>`:''}`).join(' · ')}</p>`;
+}
+
+// ================= SEASON REPORT =================
+function seasonStats(s){
+ const q=s.ss,n=q.n||0;const L=s.last||{};
+ const st={n,r:n?q.r/n:L.rating||0,d:n?q.d/n:L.demo||0,rel:n&&q.rel!=null?q.rel/n:L.rel??null,ups:n&&q.ups!=null?q.ups/n:L.ups??0.4,profit:q.profit||0,pw:n?(q.profit||0)/n:0,l7:n&&q.l7?q.l7/n:L.l7||0,share:n&&q.sh!=null?q.sh/n:L.share||0};
+ const H=s.hist.map(h=>h.r);const a=avg(H.slice(-6)),b=avg(H.slice(-12,-6));st.trend=H.length>=10&&b>0?a/b-1:null;
+ const F=G.last?.fin;st.young=st.r>0&&F&&F.avgRating>0?(st.d/st.r)/(F.D/F.avgRating):1;
+ st.live=st.l7>0?Math.min(1,st.r/st.l7):1;
+ return st;
+}
+function lineupMedian(){const r=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.ss.n>=3&&s.status!=='cancelled').map(s=>s.ss.rel!=null?s.ss.rel/s.ss.n:s.last?.rel||0).sort((a,b)=>a-b);return r.length?r[Math.floor(r.length/2)]:0}
+function teamRec(s){
+ const st=seasonStats(s);const ci=costInf();const why=[],cast=[];const talk=s.kind==='talk'||s.kind==='news';
+ let rec;
+ const rel=st.rel??0;const hit=rel>0.25||st.pw>0.35*ci;const good=rel>0.17||st.pw>0;
+ if(st.n<3&&!talk){rec='wait';why.push('Too early to judge: fewer than three airings so far.')}
+ else if(hit){rec='full';why.push(rel>0.25?`A genuine hit: ${pct(st.share)} share, ${f1(st.d)} in 18–49.`:`A money-maker: ${fm(st.pw)} profit a week.`)}
+ else if(good&&s.season>=7&&(st.trend??0)<-0.08){rec='final';why.push('Still profitable but aging and slipping. A short final season sends it off with a farewell bump.')}
+ else if(good){rec='renew';why.push(st.pw>0?`Pays its way: ${fm(st.pw)} profit a week.`:'Solid audience for the slot.')}
+ else if(!talk&&clearance()<0.75&&st.pw>-0.12*ci&&rel>=lineupMedian()&&rel>0.09){rec='short';why.push(`One of your better performers. While the network is still growing its reach, keeping your strongest shows beats starting over with an empty slot.`)}
+ else if(st.pw<0&&rel>0.14&&(st.young>1.1||s.q>0.7)){rec='short';why.push(st.young>1.1?'Loses money, but its audience skews young, which advertisers prize. Renew a short order and keep costs down.':'Loses money, but critics love it and it builds prestige. A short order limits the damage.')}
+ else{rec='cancel';why.push(`Loses ${fm(-st.pw)} a week on a ${pct(st.share)} share.`)}
+ if(!talk&&s.owned&&!s.synd&&s.totalEps<88&&s.totalEps>=40&&rec!=='cancel')why.push(`${88-s.totalEps} more episodes until it can be sold into syndication, a big payday.`);
+ if(!talk&&s.owned&&s.totalEps>=88&&!s.synd)why.push('Has enough episodes to sell into syndication now (Schedule tab).');
+ if(st.trend!=null&&Math.abs(st.trend)>0.1)why.push(st.trend>0?`Trending up ${Math.round(st.trend*100)}% over the last six weeks.`:`Trending down ${Math.round(-st.trend*100)}% over the last six weeks.`);
+ // people
+ const ppl=(talk?s.hosts:s.cast).map(T).filter(Boolean);const lead=ppl[0];
+ const val=t=>(talk?(FMT[s.fmt]?.skill(t)||t.skill):t.skill)*0.6+t.fame*0.4;
+ if(!talk&&lead)for(const t of ppl.slice(1))if(val(t)>val(lead)+0.12)cast.push([`${esc(t.name)} is outshining the lead, ${esc(lead.name)}. Consider making them the lead.`,`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">Make ${esc(t.name.split(' ')[0])} lead</button>`]);
+ for(const [a,b] of pairs(ppl))if(chem(a,b)<-0.3){const out=a.fame<b.fame?a:b;cast.push([`${esc(a.name)} and ${esc(b.name)} clash on screen and off.`,talk?`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${out.id}">Replace ${esc(out.name.split(' ')[0])}</button>`:`<button class="sm ghost" data-act="writeoff" data-id="${out.id}">Write ${esc(out.name.split(' ')[0])} off</button>`]);break}
+ for(const t of ppl)if(t.morale<0.38)cast.push([`${esc(t.name)} is unhappy (morale ${pct(t.morale)}) and could walk or leak to the press.`,`<button class="sm" data-act="raise" data-id="${t.id}">Give a 20% raise (${fm(t.pay*0.2)}/wk)</button>`]);
+ for(const t of ppl)if(t.contract>0&&t.contract<=10)cast.push([`${esc(t.name)}'s contract ends in ${t.contract} weeks.`,'']);
+ if(talk&&ppl.length&&avg(ppl.map(val))<0.45&&rec!=='full')cast.push(['The hosts are not connecting. A stronger host could turn this around.',`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${ppl[0].id}">Replace ${esc(ppl[0].name.split(' ')[0])}</button>`]);
+ const L={wait:'Keep watching',full:'Renew: full season',renew:'Renew',final:'Renew: final season',short:'Renew: short order',cancel:'Cancel'};
+ if(talk)L.full=L.renew=L.final=L.short='Keep it on the air';L.cancel=talk?'Take it off the air':'Cancel';
+ return {rec,label:L[rec],why,cast,st};
+}
+const REC_COL={full:'good',renew:'good',final:'warn',short:'warn',wait:'',cancel:'bad'};
+function reportCard(s,sel){
+ const R=teamRec(s),st=R.st;
+ const stat=(l,v,c='')=>`<div><div class="tiny dim">${l}</div><b class="${c}">${v}</b></div>`;
+ const dbar=(l,v,txt,col)=>`<div class="row small" style="gap:8px"><span style="width:104px">${l}</span><div class="sp">${bar(v,col)}</div><span style="width:96px;text-align:right">${txt}</span></div>`;
+ return `<div class="rep"><div class="row" style="gap:8px">${gdot(s.g)}<b style="font-size:17px">${esc(s.title)}</b><span class="tiny dim">${esc(kindLabel(s))}${s.kind==='scripted'||s.kind==='unscripted'?` · season ${s.season} · ${s.aired}/${s.eps} aired`:''} · ${s.status==='air'?esc(showSlot(s)):'off the schedule'}</span><span class="sp"></span><span class="verdict ${REC_COL[R.rec]}">Team says: <b>${R.label}</b></span></div>
+ <div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px">
+ ${stat('Avg rating / share',st.n||s.last?`${f1(st.r)} / ${Math.round(st.share*100)}`:'—')}${stat('18–49 rating',st.n||s.last?f1(st.d):'—')}${stat('Trend',st.trend==null?'—':(st.trend>=0?'▲ ':'▼ ')+Math.abs(Math.round(st.trend*100))+'%',st.trend==null?'':st.trend>=0?'good':'bad')}
+ ${stat('Season profit',fm(st.profit),st.profit>=0?'good':'bad')}${stat('Per week',(st.pw>=0?'+':'')+fm(st.pw),st.pw>=0?'good':'bad')}${stat('Cost per new ep',fm(costEp(s)))}</div>
+ <div style="margin-top:8px">${dbar('Young (18–49)',clamp(st.young/2),st.young>1.15?'skews young':st.young<0.85?'skews older':'average','var(--com)')}${dbar('Upscale homes',st.ups,pct(st.ups),'var(--news)')}${s.kind!=='talk'&&s.kind!=='news'&&era('dvr')>0.03?dbar('Watched live',st.live,pct(st.live),'var(--acc)'):''}</div>
+ <ul class="small" style="margin:8px 0 0;padding-left:18px">${R.why.map(w=>`<li>${w}</li>`).join('')}</ul>
+ ${R.cast.length?`<div class="small" style="margin-top:6px"><b>Cast notes</b>${R.cast.map(([t,b])=>`<div class="row" style="gap:8px;margin-top:4px"><span class="sp">${t}</span>${b}</div>`).join('')}</div>`:''}
+ ${sel||''}</div>`;
 }

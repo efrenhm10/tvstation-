@@ -33,6 +33,9 @@ const ACT={
  tab:d=>{UI.tab=d.t;render();scrollTo(0,0)},
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
+ report:()=>openM('report'),
+ raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
+ writeoff:d=>{const t=T(d.id);const s=t.showId&&S(t.showId);fire(t);if(s){s.buzz=clamp(s.buzz-0.03);press('The Coast Wire',`${t.name} written off "${s.title}"`)}toast(`${t.name} has been written off`);save();UI.modal?renderModal():render()},
  promote:d=>{const p=PJ(d.id);const a=p.cast[d.r];if(!a)return;p.cast[d.r]=p.cast[d.to]||null;p.cast[d.to]=a;if(!p.cast[d.r])delete p.cast[d.r];p.chemRead=null;UI.modal.role=d.r;toast(`${T(a).name} is now ${ROLE_N[d.to].toLowerCase()}`);save();renderModal()},
  spromote:d=>{const s=S(d.id);const i=s.cast.indexOf(d.t),j=+d.to;if(i<=j)return;const up=T(s.cast[i]),down=T(s.cast[j]);[s.cast[i],s.cast[j]]=[s.cast[j],s.cast[i]];
   up.morale=clamp(up.morale+0.15);up.pay*=j===0?1.15:1.08;
@@ -156,7 +159,7 @@ const ACT={
   const free=f.dp&&Object.keys(DP).find(k=>DP[k].slot===f.dp&&!G.dp[k]);
   if(free){G.dp[free]=s.id;s.status='air'}
   press('Broadcast Ledger',`${G.net.name} launches "${s.title}"`);UI.tdev=null;closeM();save();toast(free?`"${s.title}" is on the air at ${DP[free].time}`:f.dp?`"${s.title}" is ready. All ${SLOT_N[f.dp]} slots are full: swap it in from News & talk or the Schedule tab`:`"${s.title}" is on the shelf; schedule it in primetime`)},
- replhost:d=>openM('host',{id:d.id,h:d.h}),
+ replhost:d=>{if(UI.modal&&['renewals','report'].includes(UI.modal.t))UI.returnTo=UI.modal.t;openM('host',{id:d.id,h:d.h})},
  addhost:d=>openM('host',{id:d.id,h:null}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
   if(d.h){const old=T(d.h);if(old){fire(old);if(old.fame>0.45||old.warmth>0.7){s.buzz=clamp(s.buzz-0.06);press('The Coast Wire',`Fans launch campaign to bring back ${old.name} to "${s.title}"`);mail('Viewer mail',`Fans demand ${old.name} back`,'Thousands of letters. The tabloids are calling it a betrayal.')}}}
@@ -168,8 +171,8 @@ const ACT={
   const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
   for(const s of list){const v=$('rn-'+s.id)?.value;if(!v||v==='keep')continue;
    if(v==='cancel'){ACT.cancel({id:s.id});continue}
-   s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
-   if(s.ss.n&&s.ss.r/s.ss.n>0&&s.last&&(s.last.rel||0)>0.27){s.costMult*=1.15;mail('Business affairs',`"${s.title}" is a hit, and everyone knows it`,'Agents, the studio and the guilds want their share. Next season costs 15% more per episode.')}
+   const wasHit=(s.ss.n?(s.ss.rel||0)/s.ss.n:0)>0.27||(s.last?.rel||0)>0.27;s.season++;s.eps=+v;s.aired=0;s.ss={r:0,d:0,n:0,profit:0};s.hold=false;
+   if(wasHit){s.costMult*=1.15;mail('Business affairs',`"${s.title}" is a hit, and everyone knows it`,'Agents, the studio and the guilds want their share. Next season costs 15% more per episode.')}
    const w=T(s.writerId);s.q=clamp(s.q+rnd(-0.05,0.03)+(w?(w.skill-0.6)*0.05:-0.03));
    for(const id of s.cast){const t=T(id);if(t){t.pay=Math.max(t.pay*1.08,askPay(t)*0.85);if(+v>=22&&G.year>=2013&&t.tier==='A')t.morale=clamp(t.morale-0.1)}}
   }

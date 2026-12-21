@@ -1,7 +1,7 @@
 // ================= MODALS =================
 const MOD={};
 function openM(t,args={}){UI.modal={t,...args};renderModal()}
-function closeM(){UI.modal=null;$('modal').classList.remove('on');render()}
+function closeM(){const back=UI.returnTo;UI.returnTo=null;if(back){UI.modal={t:back};renderModal();render();return}UI.modal=null;$('modal').classList.remove('on');render()}
 function renderModal(){
  const m=UI.modal;const el=$('modal');
  if(!m||!G||!MOD[m.t]){el.classList.remove('on');return}
@@ -97,9 +97,21 @@ MOD.test=m=>{
 MOD.renewals=m=>{
  const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
  const opts=G.year<2010?[13,22]:[8,10,13,22];
- return `<h2>Renewal meeting, ${G.year}</h2><p class="small dim">Advertisers want to know next season's lineup. Renewed shows get a new season order and cast raises; cancelled shows free their cast and slot.</p>
- ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th class="n">Avg rating</th><th class="n">18–49</th><th class="n">Season P&L</th><th>Decision</th></tr></thead><tbody>${list.map(s=>{const n=s.ss.n||1;const good=s.ss.n&&s.ss.d/n>=(G.last?.fin.D||0)*0.9;return `<tr><td>${gdot(s.g)}<b>${esc(s.title)}</b><div class="tiny dim">S${s.season} · ${s.aired}/${s.eps} aired</div></td><td class="n">${s.ss.n?f1(s.ss.r/n):'—'}</td><td class="n">${s.ss.n?f1(s.ss.d/n):'—'}</td><td class="n ${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</td><td><select id="rn-${s.id}" aria-label="Decision for ${esc(s.title)}">${s.aired<s.eps?`<option value="keep" selected>Keep airing this order</option>`:''}${opts.map(o=>`<option value="${o}" ${s.aired>=s.eps&&good&&o===opts[opts.length-2]?'selected':''}>Renew: ${o} episodes</option>`).join('')}<option value="cancel" ${s.aired>=s.eps&&!good?'selected':''}>Cancel</option></select></td></tr>`}).join('')}</tbody></table></div>`:'<p class="dim">No series to review this year.</p>'}
+ const recs=list.map(s=>[s,teamRec(s)]);
+ const tot=sum(list.map(s=>s.ss.profit||0));const nC=recs.filter(x=>x[1].rec==='cancel').length,nR=recs.filter(x=>['full','renew','final','short'].includes(x[1].rec)).length;
+ const sel=(s,R)=>{const def=R.rec==='cancel'?'cancel':s.aired<s.eps&&R.rec!=='full'?'keep':R.rec==='full'?opts[opts.length-1]:R.rec==='short'||R.rec==='final'?opts[0]:R.rec==='wait'?(s.aired<s.eps?'keep':opts[0]):opts[opts.length-2];
+  return `<div class="row" style="margin-top:8px"><label for="rn-${s.id}" style="margin:0">Your decision</label><select id="rn-${s.id}" style="width:auto;flex:1">${s.aired<s.eps?`<option value="keep" ${def==='keep'?'selected':''}>Keep airing this order</option>`:''}${opts.map(o=>`<option value="${o}" ${def===o?'selected':''}>Renew: ${o} episodes</option>`).join('')}<option value="cancel" ${def==='cancel'?'selected':''}>Cancel</option></select></div>`};
+ return `<h2>Renewal meeting, ${G.year}</h2><p class="small">Your programming team's season report. Their recommendation is already picked for each show: change anything you disagree with, then confirm.</p>
+ ${list.length?`<div class="kv" style="margin-bottom:10px"><span>Series reviewed</span><span>${list.length}</span><span>Season profit, all series</span><span class="${tot>=0?'good':'bad'}">${fm(tot)}</span><span>Team recommends</span><span>${nR} renew · ${nC} cancel${list.length-nR-nC?` · ${list.length-nR-nC} wait and see`:''}</span></div>
+ ${recs.map(([s,R])=>reportCard(s,sel(s,R))).join('')}`:'<p class="dim">No series to review this year.</p>'}
  <p><button class="pri" data-act="renew">Confirm decisions</button></p>`;
+};
+MOD.report=()=>{
+ const list=G.shows.filter(s=>s.status==='air'&&s.kind!=='synd'&&s.kind!=='movie'&&s.kind!=='tvm').concat(G.shows.filter(s=>s.status==='ready'&&(s.kind==='scripted'||s.kind==='unscripted')&&s.ss.n));
+ const tot=sum(list.map(s=>s.ss.profit||0));
+ return `<h2>Season report</h2><p class="small">How every show is doing this season, and what your team would do. Renew-or-cancel decisions are made at the upfront in May; you can cancel or change the cast any time.</p>
+ ${list.length?`<div class="kv" style="margin-bottom:10px"><span>Shows</span><span>${list.length}</span><span>Season profit, these shows</span><span class="${tot>=0?'good':'bad'}">${fm(tot)}</span></div>${list.map(s=>reportCard(s,(s.kind==='scripted'||s.kind==='unscripted')&&teamRec(s).rec==='cancel'?`<p style="margin-top:8px"><button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel now</button></p>`:'')).join('')}`:'<p class="dim">Nothing original on the air yet.</p>'}
+ <p><button class="pri" data-act="close">Close</button></p>`;
 };
 function upfrontPrice(prem){return AD_BASE*adInf()*scarcity()*(0.7+G.adConf/100*0.6)*prem*(G.player.bg==='adexec'?1.1:1)*(0.82+clearance()*0.25)}
 MOD.upfront=m=>{
