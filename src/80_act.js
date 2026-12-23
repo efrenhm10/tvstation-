@@ -69,7 +69,19 @@ const ACT={
   s.buzz=clamp(s.buzz+t.fame*0.04);press('Broadcast Ledger',`${t.name} joins the cast of "${s.title}"`);toast(`${t.name} joins "${s.title}"`);save();closeM()},
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
- writeoff:d=>{const t=T(d.id);const s=t.showId&&S(t.showId);fire(t);if(s){s.buzz=clamp(s.buzz-0.03);press('The Coast Wire',`${t.name} written off "${s.title}"`)}toast(`${t.name} has been written off`);save();UI.modal?renderModal():render()},
+ writeoff:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
+ firem:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
+ firego:d=>{const t=T(d.id);if(!t)return;const F=fireInfo(t);const s=F.s;let msg;
+  if(d.how==='cause'){if(chance(0.25)){const suit=F.buy*1.5+0.1*costInf();G.cash-=suit;msg=`${t.name}'s lawyers sued; we settled for ${fm(suit)}.`;press('The Coast Wire',`${t.name} sues ${G.net.name} over firing`)}else{G.prestige+=1;msg=`${t.name} is out. The network looks decisive.`}}
+  else{G.cash-=F.buy;msg=`${t.name} is out. Contract buyout: ${fm(F.buy)}.`}
+  if(s){s.buzz=clamp(s.buzz-F.hit-(F.vet?0.03:0));if(F.i===0)s.q=clamp(s.q-0.02);
+   for(const x of [...s.cast,...s.hosts].map(T).filter(x=>x&&x!==t))x.morale=clamp(x.morale+(F.foes.includes(x)?0.12:-0.04));
+   press('The Coast Wire',`${G.net.name} fires ${t.name} from "${s.title}"`);
+   if(t.fame>0.65){G.adConf=clamp(G.adConf-1,0,100);press('Late-night circuit',`${t.name} on being fired: "${G.net.name} wouldn't know talent if it bit them"`)}}
+  fire(t,d.how==='cause'?'fired for cause':'fired');
+  if(t.fame>0.5)t.noncompete=0;
+  toast(msg+(s&&!F.host&&(s.kind==='scripted'||s.kind==='unscripted')?' Use "Add a cast member" to fill the gap.':''));save();
+  if(s&&!UI.returnTo)openM('show',{id:s.id});else closeM()},
  promote:d=>{const p=PJ(d.id);const a=p.cast[d.r];if(!a)return;p.cast[d.r]=p.cast[d.to]||null;p.cast[d.to]=a;if(!p.cast[d.r])delete p.cast[d.r];p.chemRead=null;UI.modal.role=d.r;toast(`${T(a).name} is now ${ROLE_N[d.to].toLowerCase()}`);save();renderModal()},
  spromote:d=>{const s=S(d.id);const i=s.cast.indexOf(d.t),j=+d.to;if(i<=j)return;const up=T(s.cast[i]),down=T(s.cast[j]);[s.cast[i],s.cast[j]]=[s.cast[j],s.cast[i]];
   up.morale=clamp(up.morale+0.15);up.pay*=j===0?1.15:1.08;
