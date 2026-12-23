@@ -103,6 +103,10 @@ const ACT={
  },
  dec:d=>{resolveDecision(d.id,+d.i);save();render()},
  pick:d=>openM('pick',{n:+d.n,c:+d.c}),
+ cellshow:d=>{const id=G.sched[+d.n][+d.c];if(id&&S(id))openM('show',{id,n:+d.n,c:+d.c});else openM('pick',{n:+d.n,c:+d.c})},
+ dpshow:d=>{const id=G.dp[d.k];if(id&&S(id))openM('show',{id,k:d.k});else openM('pickdp',{k:d.k})},
+ cancelask:d=>{if(UI.modal){UI.modal.askCancel=d.v==='1';renderModal()}},
+ showtab:d=>{if(UI.modal){UI.modal.tab=d.t;renderModal()}},
  pickdp:d=>openM('pickdp',{k:d.k}),
  place:d=>{const n=+d.n,c=+d.c,s=S(d.id);const occ=slotOcc(s,n,c);
   if(occ.length){openM('conflict',{id:d.id,n,c});return}
