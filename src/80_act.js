@@ -47,6 +47,8 @@ const ACT={
   newGame({diff:c.diff,autoMemo:c.autoMemo,seed:+c.seed,player:{name:c.name.trim(),age:+c.age,bg:c.bg,style:c.style,skin:c.skin,hair:c.hair,hc:c.hc,suit:c.suit,gl:c.gl},net:{name:c.net.trim(),ab:(c.ab||c.net.slice(0,3)).toUpperCase().trim(),logo:c.logo}});
   UI.tab='desk';save();render();scrollTo(0,0)},
  load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));migrate();render()}catch(e){toast('Could not load the save')}},
+ menu:()=>openM('menu'),
+ tomenu:d=>{if(d.keep==='1')save();else{try{localStorage.removeItem('ptu-save-v1')}catch(e){}}G=null;UI.modal=null;UI.tab='desk';$('modal').classList.remove('on');render();window.scrollTo(0,0)},
  newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
  tab:d=>{if(UI.modal&&['monthly','annual','report'].includes(UI.modal.t)){UI.modal=null;$('modal').classList.remove('on')}UI.tab=d.t;render();scrollTo(0,0)},
  help:()=>openM('help'),

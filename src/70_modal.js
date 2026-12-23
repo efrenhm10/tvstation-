@@ -459,3 +459,11 @@ MOD.talkrev=m=>{
   <h4>Team recommendations</h4><ul>${R.recs.map(r=>`<li class="small">${r.t} ${r.b}</li>`).join('')}</ul></div>`}).join('')}
  <p style="margin-top:12px"><button class="pri" data-act="close">Done</button></p>`;
 };
+
+MOD.menu=()=>`<h2>Go back to the start screen?</h2>
+ <p class="small">Your current career is <b>${esc(G.net.name)}</b>, ${G.year}.</p>
+ <div class="pick" style="grid-template-columns:minmax(0,1fr)">
+  <button class="opt" data-act="tomenu" data-keep="1"><span><b>Start screen, keep this game</b><br><span class="tiny dim">This career stays saved. You can pick it up again with "Continue saved game".</span></span></button>
+  <button class="opt" data-act="tomenu" data-keep="0"><span><b>Start screen, throw this game away</b><br><span class="tiny dim">Deletes this career's save. You start fresh from the start screen.</span></span></button>
+ </div>
+ <p style="margin-top:12px"><button class="ghost" data-act="close">Never mind</button></p>`;
