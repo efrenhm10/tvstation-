@@ -49,6 +49,12 @@ const ACT={
  load:()=>{try{G=JSON.parse(localStorage.getItem('ptu-save-v1'));migrate();render()}catch(e){toast('Could not load the save')}},
  menu:()=>openM('menu'),
  tomenu:d=>{if(d.keep==='1')save();else{try{localStorage.removeItem('ptu-save-v1')}catch(e){}}G=null;UI.modal=null;UI.tab='desk';$('modal').classList.remove('on');render();window.scrollTo(0,0)},
+ talkcxl:d=>{UI.cxl=d.id||null;render()},
+ talkcancel:d=>{const s=S(d.id);if(!s)return;UI.cxl=null;
+  for(const k in G.dp)if(G.dp[k]===s.id)G.dp[k]=null;unschedule(s.id);s.status='cancelled';s.endT=G.t;
+  for(const id of s.hosts){const t=T(id);if(t&&t.showId===s.id){t.showId=null;t.net='free';t.deal=null}}
+  press('Broadcast Ledger',`${G.net.name} cancels "${s.title}"`);mail('Head of Programming',`"${s.title}" is cancelled`,`The hosts have been released and the time slot is open. Fill it from News & talk or the Schedule tab.`);
+  toast(`"${s.title}" is cancelled`);save();render()},
  newgame:()=>{try{localStorage.removeItem('ptu-save-v1')}catch(e){}G=null;UI.modal=null;$('modal').classList.remove('on');render()},
  tab:d=>{if(UI.modal&&['monthly','annual','report'].includes(UI.modal.t)){UI.modal=null;$('modal').classList.remove('on')}UI.tab=d.t;render();scrollTo(0,0)},
  help:()=>openM('help'),
