@@ -26,6 +26,7 @@ function talkPull(s){
  else p*=1+era('live')*0.2;
  if(s.fmt==='late'&&G.year<1995)p*=1.08;
  if(s.tabloid)p*=(G.year>=1990&&G.year<2003)?1.28:1.08;
+ p*=dramaFx(s)*celebPull(s);if(s.spike>G.t)p*=1.15;
  if(s.war>G.t)p*=0.62;
  p*=1+(s.edge/100)*(era('prog')-0.45)*0.2;
  return clamp(p,3,99);
@@ -43,6 +44,7 @@ function basePull(s){
  if(s.season>4)p*=1-0.045*(s.season-4)*(1+s.fatigue);
  if(s.fatigue&&s.season>1)p*=0.92;
  if(s.stunt===G.t)p*=1.22;
+ if(s.family)p*=famPull(s)*dramaFx(s);if(s.spike>G.t&&s.kind!=='talk')p*=1.15;
  if(s.kind==='tvm'&&s.mini)p*=1.08;
  if(s.kind==='tvm'&&s.tvmType==='musical')p*=1+era('live');
  if(G.year>=2012&&s.reboot)p*=1.15; // IP nostalgia
@@ -106,18 +108,19 @@ function simulateWeek(){
   else if(s.kind==='synd')s._new=false;
   else s._new=s.aired<s.eps&&!s.hold&&!(strike&&(s.kind==='scripted'||s.kind==='tvm')&&!s.banked);
  }
+ const PH=phaseOf();
  const res={shows:{},nights:[],rivals:[[],[],[]],units:0,demoUnits:0,value:0,ratingSum:0,cells:0,shareSum:0};
  for(let n=0;n<7;n++){
   const acc=G.dp.access&&S(G.dp.access);
   let prevP=acc?dpPull(acc)*0.8:30,prevFam=acc?GEN[acc.g]?.fam:null;const night=[];
   for(let c=0;c<6;c++){
    const id=G.sched[n][c];const s=id&&S(id);const h=c>>1;
-   const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
-   const rv=G.rivals.map(r=>r.grid[n][h].pull);
+   const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h]*PH.hut;
+   const rv=G.rivals.map(r=>r.grid[n][h].pull*PH.rv);
    if(!s){night.push(null);prevP=28;prevFam=null;
     rv.forEach((p,i)=>res.rivals[i].push(compete(p,rv.filter((_,j)=>j!==i),hut).rating));continue}
    const start=c===0||G.sched[n][c-1]!==id;
-   if(start){const b=showPull(s,c);const compat=prevFam===(GEN[s.g]?.fam)?1:0.55;s._p=b+(prevP-b)*0.32*compat}
+   if(start){const b=showPull(s,c)*phaseFit(s,PH,s._new&&s.aired<2);const compat=prevFam===(GEN[s.g]?.fam)?1:0.55;s._p=b+(prevP-b)*0.32*compat}
    const p=s._p;
    const cm=compete(p,rv,hut);
    const rating=cm.rating*clr*(1-s.preempt);

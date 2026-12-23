@@ -84,6 +84,12 @@ main{padding:16px max(16px,2vw) 60px;max-width:1400px;margin:0 auto}
 .recs{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:6px 0 12px}.recs>span{width:100%}.recs button{text-align:left;font-weight:500;flex:1 1 220px;line-height:1.35}.recs button.pri .dim{color:#fff}
 .pill.aud{background:#2a2140;border-color:#8a6fd1;color:#cbb8ff}
 .logl{font-style:italic;color:var(--ink);opacity:.85;margin:2px 0 8px}.pj .logl{margin:2px 0}
+.ybar{position:relative;display:flex;height:30px;border-radius:8px;overflow:hidden;margin:6px 0 2px}.yseg{opacity:.45;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#081018;white-space:nowrap;overflow:hidden}.yseg.on{opacity:1}
+.yswp{position:absolute;bottom:0;height:6px;background:#ff4f8b}.ynow{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;box-shadow:0 0 6px #000}
+.ymon{display:flex;justify-content:space-between;font-size:11px;opacity:.6}.nowph{background:var(--panel2);padding:8px 12px;border-radius:8px;margin-top:8px}
+.lrow{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.phs{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0}.ph{font-size:12px;display:inline-flex;align-items:center;gap:4px;opacity:.8}.ph.best{opacity:1;font-weight:700}
+.pm{display:inline-block;height:7px;border-radius:4px;background:var(--sup)}.ph.best .pm{background:var(--good)}.nextup{display:block;color:#fff;opacity:.85;font-style:italic}
+.hl{display:grid;gap:4px;margin:4px 0 8px}.hlr{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(60px,1fr) 44px;gap:8px;align-items:center}
 .pill.okp{background:#1b3a28;border-color:var(--good);color:var(--good)}
 .dps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
 /* modal */
@@ -91,8 +97,8 @@ main{padding:16px max(16px,2vw) 60px;max-width:1400px;margin:0 auto}
 #modal.on{display:flex}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:860px;width:100%;padding:18px 20px;position:relative}
 #modal .x{position:absolute;right:10px;top:10px}
-#toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
-#toast div{background:var(--panel2);border:1px solid var(--sup);padding:9px 16px;border-radius:10px;font-size:15px;max-width:min(92vw,640px);box-shadow:0 8px 24px #000a;animation:tin .18s ease-out}
+#toast{position:fixed;top:calc(104px + env(safe-area-inset-top));right:14px;z-index:200;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+#toast div{background:var(--panel2);border:1px solid var(--sup);padding:9px 16px;border-radius:10px;font-size:15px;max-width:min(80vw,380px);box-shadow:0 8px 24px #000a;animation:tin .18s ease-out}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
 .opt{display:flex;gap:10px;align-items:center;text-align:left;font-weight:500;padding:8px;min-height:56px}
@@ -564,6 +570,7 @@ function talkPull(s){
  else p*=1+era('live')*0.2;
  if(s.fmt==='late'&&G.year<1995)p*=1.08;
  if(s.tabloid)p*=(G.year>=1990&&G.year<2003)?1.28:1.08;
+ p*=dramaFx(s)*celebPull(s);if(s.spike>G.t)p*=1.15;
  if(s.war>G.t)p*=0.62;
  p*=1+(s.edge/100)*(era('prog')-0.45)*0.2;
  return clamp(p,3,99);
@@ -581,6 +588,7 @@ function basePull(s){
  if(s.season>4)p*=1-0.045*(s.season-4)*(1+s.fatigue);
  if(s.fatigue&&s.season>1)p*=0.92;
  if(s.stunt===G.t)p*=1.22;
+ if(s.family)p*=famPull(s)*dramaFx(s);if(s.spike>G.t&&s.kind!=='talk')p*=1.15;
  if(s.kind==='tvm'&&s.mini)p*=1.08;
  if(s.kind==='tvm'&&s.tvmType==='musical')p*=1+era('live');
  if(G.year>=2012&&s.reboot)p*=1.15; // IP nostalgia
@@ -644,18 +652,19 @@ function simulateWeek(){
   else if(s.kind==='synd')s._new=false;
   else s._new=s.aired<s.eps&&!s.hold&&!(strike&&(s.kind==='scripted'||s.kind==='tvm')&&!s.banked);
  }
+ const PH=phaseOf();
  const res={shows:{},nights:[],rivals:[[],[],[]],units:0,demoUnits:0,value:0,ratingSum:0,cells:0,shareSum:0};
  for(let n=0;n<7;n++){
   const acc=G.dp.access&&S(G.dp.access);
   let prevP=acc?dpPull(acc)*0.8:30,prevFam=acc?GEN[acc.g]?.fam:null;const night=[];
   for(let c=0;c<6;c++){
    const id=G.sched[n][c];const s=id&&S(id);const h=c>>1;
-   const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
-   const rv=G.rivals.map(r=>r.grid[n][h].pull);
+   const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h]*PH.hut;
+   const rv=G.rivals.map(r=>r.grid[n][h].pull*PH.rv);
    if(!s){night.push(null);prevP=28;prevFam=null;
     rv.forEach((p,i)=>res.rivals[i].push(compete(p,rv.filter((_,j)=>j!==i),hut).rating));continue}
    const start=c===0||G.sched[n][c-1]!==id;
-   if(start){const b=showPull(s,c);const compat=prevFam===(GEN[s.g]?.fam)?1:0.55;s._p=b+(prevP-b)*0.32*compat}
+   if(start){const b=showPull(s,c)*phaseFit(s,PH,s._new&&s.aired<2);const compat=prevFam===(GEN[s.g]?.fam)?1:0.55;s._p=b+(prevP-b)*0.32*compat}
    const p=s._p;
    const cm=compete(p,rv,hut);
    const rating=cm.rating*clr*(1-s.preempt);
@@ -1080,7 +1089,7 @@ function tickCalendar(res){
   press('Broadcast Ledger',`Fall season ${G.year} premieres; ${G.rivals.map(r=>r.ab).join(', ')} unveil new lineups`);
  }
  if(w===8||w===34)G.scatter=clamp(G.scatter+rnd(-0.15,0.15),0.75,1.35);
- if(w===52){boardReview();queueReport({k:'annual',y:G.year})}
+ if(w===52){boardReview();queueReport({k:'annual',y:G.year});queueTalkReview()}
  if(w%13===0)prune();
  if(w===45&&G.year%2===0)decide('breaking',{kind:G.year%4===0?'election':'midterm'});
 }
@@ -1141,7 +1150,7 @@ function prune(){
  const drop=new Set(free.slice(170).map(t=>t.id));
  if(drop.size)G.talent=G.talent.filter(t=>!drop.has(t.id));
 }
-function newYear(){
+function newYear(){resetTalkYear();
  annualEmp();audAwards();if(typeof G.player.age==='number')G.player.age++;
  for(const t of G.talent){t.age++;if(t.age>72&&chance(0.4)){if(t.net==='P'){mail('Business affairs',`${t.name} retires`,'After a long career, they are hanging it up.');const s=t.showId&&S(t.showId);if(s){s.cast=s.cast.filter(x=>x!==t.id);s.hosts=s.hosts.filter(x=>x!==t.id)}}t.net='gone'}}
  G.talent=G.talent.filter(t=>t.net!=='gone'||t.showId);
@@ -1217,6 +1226,8 @@ function advanceWeek(){
  tickAffiliates(res);
  tickTalent(res);
  tickShows(res);
+ tickPlan();
+ tickTalk();
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
@@ -1518,6 +1529,129 @@ function syndBox(s){
 function tickSyndNotice(){for(const s of G.shows){if(s.owned&&!s.synd&&!s.syndMail&&(s.kind==='scripted'||s.kind==='unscripted')&&s.totalEps>=SYND_EPS){s.syndMail=1;mail('Business affairs',`"${s.title}" can now be sold into syndication`,`It has ${s.totalEps} episodes, enough for local stations to air reruns five days a week. Open the show and click "Sell into syndication". Right now it would fetch about ${fm(syndValue(s))}.`,true)}}}
 
 function shootPrice(p){return shootCost(p)*(p.reshootHalf?0.5:1)}
+
+// ================= THE TV YEAR: seasons, timing and planned schedule changes =================
+// hut: how many people watch; rv: how strong rival lineups are (repeats in summer, big
+// premieres in fall, finales in May).
+const PHASES=[
+ {k:'mid',n:'Midseason',m:'Jan–Apr',from:2,to:17,hut:1.04,rv:1,col:'#4d8dff',d:'Winter viewing peaks. The classic slot for midseason replacements after fall flops are cancelled.'},
+ {k:'may',n:'May finales',m:'May',from:18,to:22,hut:1,rv:1.08,col:'#c4607e',d:'Rivals burn their biggest finales and May sweeps stunts. Tough time to launch anything new.'},
+ {k:'sum',n:'Summer',m:'Jun–Aug',from:23,to:36,hut:0.78,rv:0.88,col:'#e8a33b',d:'Fewer people watch, but rivals air repeats. Great for reality and game shows, and for quietly building a new show.'},
+ {k:'fall',n:'Fall premieres',m:'Sep–Oct',from:37,to:46,hut:1,rv:1.06,col:'#2ec4b6',d:'The new TV season: huge promotion and sampling for premieres, but every rival launches its best shows too.'},
+ {k:'hol',n:'Holidays',m:'Nov–Dec',from:47,to:53,hut:0.95,rv:0.95,col:'#9b7bd8',d:'Specials and holiday movies. Family comedies and holiday TV movies do well; rivals lighten up.'},
+];
+function phaseOf(w=G.week){if(w<=1)return PHASES[4];return PHASES.find(p=>w>=p.from&&w<=p.to)||PHASES[0]}
+// genre/timing fit on top of audience size and competition
+function phaseFit(s,ph,firstEps){
+ let f=1;
+ if(ph.k==='sum'&&(s.g==='reality'||s.g==='game'))f*=1.12;
+ if(ph.k==='sum'&&s.kind==='scripted'&&firstEps)f*=0.9; // little promotion, few people sampling new scripted shows
+ if(ph.k==='sum'&&s.kind==='tvm')f*=0.92;
+ if(ph.k==='hol'&&s.tvmType==='holiday')f*=1.3;
+ if(ph.k==='hol'&&(s.g==='famcom'||s.g==='anim'))f*=1.04;
+ if(ph.k==='fall'&&firstEps&&(s.kind==='scripted'||s.kind==='unscripted'))f*=1.12;
+ if(ph.k==='may'&&s.kind==='scripted'&&s.eps-s.aired<=1&&s.aired>0)f*=1.08;
+ return f;
+}
+function phaseWhy(s,ph){
+ const w=[];
+ if(ph.k==='sum'){w.push('rivals are in repeats');if(s.g==='reality'||s.g==='game')w.push('unscripted shows thrive in summer');else if(s.kind==='scripted'&&!s.last)w.push('but few people sample new scripted shows in summer')}
+ if(ph.k==='fall')w.push('big premiere promotion, but rivals launch their best too');
+ if(ph.k==='mid')w.push('biggest winter audiences');
+ if(ph.k==='may')w.push('rivals air their finales');
+ if(ph.k==='hol'){w.push('rivals lighten up for the holidays');if(s.tvmType==='holiday')w.push('a holiday movie at Christmas')}
+ return w;
+}
+// the next game-week a phase (or a given week) starts
+function nextWeekT(wk){let d=(wk-G.week+52)%52;if(d===0)d=52;return G.t+d}
+function tToLabel(t){const w=((G.week-1+(t-G.t))%52)+1;const y=G.year+Math.floor((G.week-1+(t-G.t))/52);const d=new Date(y,0,1+(w-1)*7);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function tToPhase(t){return phaseOf(((G.week-1+(t-G.t))%52)+1)}
+function runOutT(s){if(s.kind!=='scripted'&&s.kind!=='unscripted')return null;if(s.hold)return null;return G.t+Math.max(0,s.eps-s.aired)}
+// estimated rating for show s at slot (n,c) in the TV-year phase of game-week t
+function phaseEst(s,n,c,t){
+ const ph=tToPhase(t);const g=GEN[s.g];const clr=Math.max(clearance(),0.3);const h=c>>1;
+ const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
+ let p=showPull({...s,_new:s.kind==='synd'?false:s.aired<s.eps},c)*phaseFit(s,ph,s.aired<2);
+ const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
+ p=p+(prevP-p)*0.32*(same?1:0.55);
+ const rv=G.rivals.map(r=>r.grid[n][h].pull*ph.rv);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h]*ph.hut;
+ return compete(p,rv,hut).rating*clr;
+}
+// best launch window for a ready show (at its best open slot)
+function launchAdvice(s){
+ const a=slotAdvice(s,1,true)[0];if(!a)return null;
+ const opts=PHASES.map(ph=>{const t=ph.k===phaseOf().k?G.t+1:nextWeekT(ph.from);return {ph,t,r:phaseEst(s,a.n,a.c,t)}});
+ if(s.kind==='tvm'){for(const o of opts){const w=((G.week-1+(o.t-G.t))%52)+1;if(SWEEPS.some(x=>w>=x[0]&&w<=x[1]))o.r*=1.15}}
+ opts.sort((x,y)=>y.r-x.r);
+ return {slot:a,best:opts[0],opts};
+}
+// ----- planned changes: G.plan["n-c"] = [{id, when:'out'|'t', t, over}]
+function planKey(n,c){return n+'-'+c}
+function plansFor(n,c){return (G.plan||{})[planKey(n,c)]||[]}
+function addPlan(n,c,id,when,t){G.plan=G.plan||{};const k=planKey(n,c);(G.plan[k]||(G.plan[k]=[])).push({id,when,t:t||0,over:G.sched[n][c]||null});}
+function dropPlan(n,c,i){const L=plansFor(n,c);L.splice(i,1);if(!L.length)delete G.plan[planKey(n,c)]}
+function planDue(n,c,p){
+ const cur=G.sched[n][c]&&S(G.sched[n][c]);
+ if(p.when==='t')return G.t>=p.t;
+ // 'out': when the current show has no new episodes left, or the slot has emptied
+ if(!cur)return true;
+ if(cur.kind==='tvm')return cur.aired>=cur.eps;
+ if(cur.kind==='scripted'||cur.kind==='unscripted')return cur.aired>=cur.eps;
+ return false;
+}
+function tickPlan(){
+ if(!G.plan)return;
+ for(const k of Object.keys(G.plan)){
+  const [n,c]=k.split('-').map(Number);const L=G.plan[k];if(!L||!L.length){delete G.plan[k];continue}
+  const p=L[0];if(!planDue(n,c,p))continue;
+  L.shift();if(!L.length)delete G.plan[k];
+  const s=S(p.id);const cur=G.sched[n][c]&&S(G.sched[n][c]);
+  if(!s||s.status!=='ready'||s.shop){mail('Head of Programming',`Planned change skipped: ${NIGHTS[n]} ${CELLS[c]}`,`${s?`"${esc(s.title)}" isn't ready to air (${s.status==='air'?'it is already on elsewhere':s.shop?'it is being reworked':s.status})`:'That show no longer exists'}, so nothing changed.`);continue}
+  if(cur&&p.over&&cur.id!==p.over&&p.when==='t'){mail('Head of Programming',`Planned change skipped: ${NIGHTS[n]} ${CELLS[c]}`,`You planned "${esc(s.title)}" to replace a different show, but "${esc(cur.title)}" airs there now. Nothing was bumped.`);continue}
+  const others=slotOcc(s,n,c).filter(o=>!cur||o.id!==cur.id);
+  if(others.length){mail('Head of Programming',`Planned change skipped: ${NIGHTS[n]} ${CELLS[c]}`,`"${esc(s.title)}" runs ${GEN[s.g].len/2} hours and would bump "${esc(others[0].title)}". Nothing was moved; schedule it yourself.`);continue}
+  placeShow(s.id,n,c);
+  mail('Head of Programming',`Schedule change: "${s.title}" takes over ${NIGHTS[n]} ${CELLS[c]}`,`${cur?`"${esc(cur.title)}" ${cur.aired>=cur.eps?'is out of new episodes and':''} goes back to the shelf. `:''}"${esc(s.title)}" starts this week, as planned. ${phaseOf().n} season: ${phaseOf().d}`,true);
+  press('Broadcast Ledger',`${G.net.name} shuffles its ${NIGHTS[n]} lineup: "${s.title}" moves in`);
+ }
+}
+
+// ================= SEASON PLANNER UI =================
+function yearBar(){
+ const segs=[[1,1,PHASES[4]],...PHASES.map(p=>[p.from,Math.min(p.to,52),p])];
+ const cur=G.week;
+ return `<div class="ybar">${segs.map(([a,b,p])=>`<div class="yseg ${phaseOf().k===p.k&&cur>=a&&cur<=b?'on':''}" style="flex:${b-a+1};background:${p.col}" title="${p.n} (${p.m}): ${p.d}">${b-a>2?`<span>${p.n}</span>`:''}</div>`).join('')}
+ ${SWEEPS.map(s=>`<div class="yswp" style="left:${(s[0]-1)/52*100}%;width:${(s[1]-s[0]+1)/52*100}%" title="${s[2]} sweeps"></div>`).join('')}
+ <div class="ynow" style="left:${(cur-0.5)/52*100}%" title="This week"></div></div>
+ <div class="ymon">${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map(m=>`<span>${m}</span>`).join('')}</div>
+ <p class="tiny dim">Pink stripes are sweeps. The white line is this week.</p>`;
+}
+function phaseMeter(r,max){return `<span class="pm" style="width:${Math.max(4,Math.round(r/max*60))}px"></span>`}
+function schedYear(){
+ const ph=phaseOf();
+ const aired=[];for(let n=0;n<7;n++)for(let c=0;c<6;c++){const id=G.sched[n][c];if(!id||(c>0&&G.sched[n][c-1]===id))continue;const s=S(id);if(s)aired.push({s,n,c})}
+ const runs=aired.filter(x=>x.s.kind==='scripted'||x.s.kind==='unscripted'||x.s.kind==='tvm').map(x=>({...x,out:x.s.kind==='tvm'?G.t+Math.max(0,x.s.eps-x.s.aired):runOutT(x.s)})).sort((a,b)=>(a.out??9e9)-(b.out??9e9));
+ const ready=G.shows.filter(s=>s.status==='ready'&&eligibleGrid(0).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps));
+ const planned=Object.entries(G.plan||{}).flatMap(([k,L])=>L.map((p,i)=>({k,p,i})));
+ const usedIds=new Set(planned.map(x=>x.p.id));
+ return `<div class="g2">
+ <div class="card"><h3>The TV year</h3>${yearBar()}
+  <div class="nowph" style="border-left:4px solid ${ph.col}"><b>Now: ${ph.n}</b> <span class="tiny dim">${ph.m}</span><br><span class="small">${ph.d}</span><br><span class="tiny">Viewing ${ph.hut>=1?'+':''}${Math.round((ph.hut-1)*100)}% · rival strength ${ph.rv>=1?'+':''}${Math.round((ph.rv-1)*100)}%</span></div>
+  <details class="small" style="margin-top:8px"><summary>How the year works</summary><ul>${PHASES.map(p=>`<li><b style="color:${p.col}">${p.n}</b> (${p.m}): ${p.d}</li>`).join('')}</ul>
+  <p class="tiny dim">Real networks plan the whole year: launch the strongest shows in fall, hold back replacements for January, save big episodes for sweeps, and use summer to try out cheap shows while rivals air repeats.</p></details></div>
+ <div class="card"><h3>Planned changes</h3>${planned.length?`<table class="stack"><tbody>${planned.map(({k,p,i})=>{const [n,c]=k.split('-').map(Number);const s=S(p.id);const cur=G.sched[n][c]&&S(G.sched[n][c]);return `<tr><td><b>${esc(s?.title||'?')}</b><div class="tiny dim">${NIGHTS[n]} ${CELLS[c]}${cur?` · replaces ${esc(cur.title)}`:''}</div></td><td class="small">${p.when==='out'?`When ${cur?esc(cur.title):'the slot'} runs out${cur&&runOutT(cur)!=null?` (~${tToLabel(runOutT(cur))})`:''}`:`Week of ${tToLabel(p.t)}`}</td><td><button class="sm ghost" data-act="unplan" data-n="${n}" data-c="${c}" data-i="${i}">Cancel</button></td></tr>`}).join('')}</tbody></table>`:'<p class="small dim">Nothing planned yet. Use <b>Plan what\'s next</b> below to line up a replacement for a show that\'s running out of episodes, or schedule a ready show to launch later in the year.</p>'}
+ <p class="tiny dim">Planned changes happen on their own and never bump a show you didn't choose. If something gets in the way, nothing moves and you get a memo.</p></div></div>
+
+ <div class="card" style="margin-top:14px"><h3>Running out of new episodes</h3><p class="tiny dim">When a show's order runs out, it airs repeats in its slot, which pull fewer viewers. Line up what takes over, or renew it for more episodes.</p>
+ ${runs.length?`<div class="scroll"><table class="stack"><thead><tr><th>Show</th><th>Slot</th><th>New episodes left</th><th>Runs out</th><th>Then</th><th></th></tr></thead><tbody>${runs.map(({s,n,c,out})=>{const pl=plansFor(n,c);const nx=pl[0]&&S(pl[0].id);const left=Math.max(0,s.eps-s.aired);return `<tr><td><a href="#" data-act="show" data-id="${s.id}">${esc(s.title)}</a><div class="tiny dim">${kindLabel(s)}</div></td><td class="small">${NIGHTS[n]} ${CELLS[c]}</td><td>${s.shop?'<span class="tiny">Reworking</span>':s.hold?'<span class="tiny">On hold</span>':left===0?'<span class="warn">None: repeats</span>':left<=3?`<span class="warn">${left}</span>`:left}</td><td class="small">${out==null?'—':out<=G.t?'<span class="warn">Now</span>':`${tToLabel(out)}<div class="tiny" style="color:${tToPhase(out).col}">${tToPhase(out).n}</div>`}</td><td class="small">${nx?`<b>${esc(nx.title)}</b>`:left===0?'<span class="dim">Repeats</span>':'<span class="dim">Repeats until you decide</span>'}</td><td><button class="sm ${left<=3&&!nx?'pri':''}" data-act="planm" data-n="${n}" data-c="${c}">${nx?'Change':'Plan what\'s next'}</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small dim">No series or movies on the grid yet.</p>'}</div>
+
+ <div class="card" style="margin-top:14px"><h3>Ready to launch: best time of year</h3><p class="tiny dim">Estimated rating at each show's best open slot in each part of the year, based on today's schedule and rivals.</p>
+ ${ready.length?ready.map(s=>{const A=launchAdvice(s);if(!A)return `<div class="lrow"><b>${esc(s.title)}</b> <span class="small dim">No open slot fits it. Free one up on the Week grid.</span></div>`;const max=Math.max(...A.opts.map(o=>o.r));const now=A.opts.find(o=>o.ph.k===ph.k);const wait=A.best.ph.k!==ph.k&&A.best.r>now.r*1.08&&A.best.t-G.t<=18;
+  return `<div class="lrow"><div><b>${esc(s.title)}</b> <span class="tiny dim">${kindLabel(s)} · best open slot ${slotName(A.slot)}</span>${usedIds.has(s.id)?' <span class="pill">Planned</span>':''}
+  <div class="phs">${PHASES.map(p=>{const o=A.opts.find(x=>x.ph.k===p.k);return `<span class="ph ${o===A.best?'best':''}" title="${phaseWhy(s,p).join('; ')}"><span style="color:${p.col}">${p.n}</span> ${phaseMeter(o.r,max)} ${f1(o.r)}</span>`}).join('')}</div>
+  <div class="tiny">${wait?`Team says: <b>wait for ${A.best.ph.n.toLowerCase()}</b> (${phaseWhy(s,A.best.ph).join('; ')}).`:`Team says: <b>launch now</b>${phaseWhy(s,ph).length?` (${phaseWhy(s,ph).join('; ')})`:''}.`}</div></div>
+  <div class="row" style="gap:4px"><button class="sm ${wait?'':'pri'}" data-act="place" data-id="${s.id}" data-n="${A.slot.n}" data-c="${A.slot.c}">Launch now</button>${A.best.ph.k!==ph.k?`<button class="sm ${wait?'pri':''}" data-act="planat" data-id="${s.id}" data-n="${A.slot.n}" data-c="${A.slot.c}" data-t="${A.best.t}">Plan for ${A.best.ph.n} (${tToLabel(A.best.t)})</button>`:''}</div></div>`}).join(''):'<p class="small dim">Nothing on the shelf. Order shows in the Writers\' room or buy reruns.</p>'}</div>`;
+}
 // ================= DECISION EVENTS =================
 // each: make(ctx) -> {title, body, from, choices:[{l,d}], def, block}; resolve(ctx, i) -> result html
 const info=(title,body,from,fx)=>({make:()=>({title,body:typeof body==='function'?body():body,from,choices:[{l:'Noted',d:''}],def:0}),resolve:()=>{fx&&fx();return ''}});
@@ -1735,6 +1869,273 @@ function audAwards(){
  const el=G.shows.filter(s=>audK(s)&&(s.auth??0)>0.6&&s.q>0.55&&(s.ss?.n||s.aired)>=6&&s.status!=='cancelled');
  for(const s of el)if(chance(0.4)){G.prestige+=2;s.buzz=clamp(s.buzz+0.05);mail('Head of Publicity',`"${s.title}" wins a media award`,`Advocacy and media groups honor "${esc(s.title)}" for authentic ${AUD[s.aud].s} storytelling. Prestige +2.`);press('The Coast Wire',`"${s.title}" honored for its ${AUD[s.aud].s} storytelling`)}
 }
+
+// ================= TALK SHOW DEPTH: drama dial, host likability, panel dynamics =================
+const DRAMA_LV=[[0,'Calm & friendly','Warm, no fights. Advertisers love it; can feel sleepy.'],[35,'Lively debate','Spirited disagreement. The safe middle.'],[65,'Fireworks','Producers stoke fights and confrontations. Buzz and clips, but sponsors and serious hosts squirm.']];
+function dramaLabel(d){return d>=65?'Fireworks':d>=35?'Lively debate':'Calm & friendly'}
+// how much audiences want conflict right now (0..1)
+function dramaApp(news){const a=lerpK([0.35,0.5,0.72,0.74,0.55,0.62,0.7,0.66,0.6],yearF());return news?a*0.45:a}
+function talkDefaults(s){if(s.drama==null)s.drama=s.tabloid?72:s.kind==='news'?12:s.fmt==='late'?30:s.fmt==='daytalk'?45:s.family?55:25;if(!s.hl)s.hl={};if(!s.hlY)s.hlY={}}
+function dramaFx(s){
+ if(s.drama==null)return 1;const d=s.drama/100;
+ if(s.kind==='news')return 1-Math.max(0,d-0.35)*0.4;
+ const app=dramaApp(false);
+ return 1+(d-0.35)*(app-0.45)*0.5-Math.max(0,d-app-0.2)*0.15;
+}
+function famPull(s){if(!s.family)return 1;const F=s.family;const ml=avg(F.members.map(m=>m.like))||0.5;return 0.8+F.appeal*0.35+ml*0.25+(s.family.fresh>G.t?0.12:0)}
+function celebPull(s){
+ const H=(s.hosts||[]).map(T).filter(t=>t&&t.celeb);if(!H.length)return 1;let m=1;
+ for(const h of H){const age=G.t-(h.onShowT??G.t);
+  if(h.celeb.type==='alist')m*=1+0.2*Math.max(0,1-age/40);
+  if(h.celeb.type==='washed')m*=1+(h.celeb.comeback?0.15:0.08);
+  if(h.celeb.type==='spouse')m*=1+0.14*Math.max(0.3,1-age/52)*(0.6+(s.drama||40)/100);
+  if(h.celeb.type==='influencer')m*=1+0.1*era('stream');
+ }
+ return m;
+}
+// likability of one host on one show, 0..1
+function hostLikeRaw(s,h){
+ const H=s.hosts.map(T).filter(Boolean);const f=FMT[s.fmt]||FMT.daytalk;
+ const others=H.filter(o=>o!==h);const ch=others.length?avg(others.map(o=>chem(h,o))):0.1;
+ const d=(s.drama??40)/100;
+ let v=0.32*f.skill(h)+0.24*h.warmth+0.14*h.fame+0.15*(ch+1)/2+0.1*h.morale+(hash(h.id+'like')-0.5)*0.12;
+ if(h.arch==='Provocative firebrand')v+=(d-0.45)*0.25-(h.warmth<0.4?0.06:0);
+ if(h.arch==='Warm veteran'||h.arch==='Relatable parent')v+=(0.45-d)*0.12;
+ if(h.celeb?.type==='spouse')v+=(d-0.5)*0.15;
+ if(h.celeb?.type==='washed'&&h.celeb.comeback)v+=0.08;
+ if(h.known?.scandal&&h.scandal>0.5)v-=0.08;
+ return clamp(v,0.03,0.98);
+}
+function dynamics(s){
+ const H=s.hosts.map(T).filter(Boolean);if(H.length<2)return null;
+ const P=pairs(H).map(([a,b])=>({a,b,c:chem(a,b)}));
+ const ch=avg(P.map(p=>p.c));const div=new Set(H.map(h=>h.arch)).size/H.length;const d=(s.drama??40)/100;
+ const fire=P.filter(p=>p.c<-0.15).length/P.length;
+ // feuding pairs read as entertaining when drama is high and the era wants it
+ const sc=clamp(0.5+ch*0.45+(div-0.75)*0.3+fire*(d-0.5)*0.5*(dramaApp(s.kind==='news')+0.3),0,1);
+ const best=[...P].sort((x,y)=>y.c-x.c)[0],worst=[...P].sort((x,y)=>x.c-y.c)[0];
+ return {sc,ch,div,best,worst,fire,label:sc>=0.72?'Electric':sc>=0.56?'Comfortable':sc>=0.4?'Awkward':'Toxic'};
+}
+function tickTalk(){
+ for(const s of G.shows){
+  if(s.status!=='air')continue;
+  const isT=s.kind==='talk'||s.kind==='news';
+  if(isT&&s.hosts?.length){talkDefaults(s);
+   for(const h of s.hosts.map(T).filter(Boolean)){const r=hostLikeRaw(s,h);s.hl[h.id]=s.hl[h.id]==null?r:s.hl[h.id]*0.9+r*0.1;if(s.hlY[h.id]==null)s.hlY[h.id]=s.hl[h.id];
+    // drama and morale
+    const d=s.drama/100;
+    if(h.arch==='Serious journalist'||h.arch==='Warm veteran')h.morale=clamp(h.morale-Math.max(0,d-0.5)*0.008);
+    if(h.arch==='Provocative firebrand')h.morale=clamp(h.morale+(d-0.4)*0.005);
+   }
+   if(s.drama>65&&!s.tabloid)G.adConf=clamp(G.adConf-0.06,0,100);
+   const H=s.hosts.map(T).filter(Boolean);
+   if(H.length>1){
+    const P=pairs(H).map(([a,b])=>({a,b,c:chem(a,b)})).sort((x,y)=>x.c-y.c);const w=P[0];
+    const heat=(s.drama/100)*0.05+(w.c<-0.1?0.025:0);
+    if(chance(heat))decide('onairFight',{s:s.id,a:w.a.id,b:w.b.id});
+    else if(w.c<-0.15&&chance(0.02))decide('hostLeak',{s:s.id,a:w.a.id,b:w.b.id});
+    const top=[...H].sort((x,y)=>(s.hl[y.id]||0)-(s.hl[x.id]||0))[0];
+    if(top!==H[0]&&(s.hl[top.id]||0)>(s.hl[H[0].id]||0)+0.12&&!top.faveAsked&&chance(0.02)){top.faveAsked=G.t;decide('fanFave',{s:s.id,h:top.id})}
+   }
+   const fb=H.find(h=>h.arch==='Provocative firebrand'||h.celeb?.type==='spouse');
+   if(fb&&chance(0.008+s.drama/100*0.02))decide('hotTake',{s:s.id,h:fb.id});
+   const angry=H.find(h=>h.morale<0.35&&h.ego>0.55);
+   if(angry&&chance(0.04))decide('walkoff',{s:s.id,h:angry.id});
+   const cel=H.find(h=>h.celeb&&!h.celeb.evt&&G.t-(h.onShowT??G.t)>10);
+   if(cel&&chance(0.02)){cel.celeb.evt=1;decide(cel.celeb.type==='washed'?'comeback':'celebDiva',{s:s.id,h:cel.id})}
+  }
+  if(s.family){talkDefaults(s);const F=s.family;
+   for(const m of F.members){m.like=clamp(m.like*0.97+(m.base+(m.role==='Wildcard'?(s.drama-50)/300:0))*0.03)}
+   F.mood=clamp(F.mood-(s.drama/100)*0.006+0.002);
+   if(s._new&&chance(0.022+s.drama/100*0.025)){const k=pick(['famFight','famArrest','famSplit','famSpin','famRaise'].filter(k=>!(F.done||[]).includes(k)||k==='famFight'));if(k)decide(k,{s:s.id})}
+  }
+ }
+}
+function hostTrend(s,h){const a=s.hlY?.[h.id],b=s.hl?.[h.id];if(a==null||b==null)return 0;return b-a}
+function talkReviewData(s){
+ talkDefaults(s);const H=s.hosts.map(T).filter(Boolean);const dy=dynamics(s);const app=dramaApp(s.kind==='news');const recs=[];
+ const rows=H.map(h=>({h,like:s.hl[h.id]??hostLikeRaw(s,h),tr:hostTrend(s,h)})).sort((a,b)=>b.like-a.like);
+ const f=FMT[s.fmt];
+ if(rows.length>1){const lo=rows[rows.length-1],hi=rows[0];
+  if(lo.like<0.45||lo.like<hi.like-0.2)recs.push({t:`Viewers aren't warming to <b>${esc(lo.h.name)}</b> (${Math.round(lo.like*100)}/100). Time to rotate them out?`,b:`<button class="sm pri" data-act="replhost" data-id="${s.id}" data-h="${lo.h.id}">Rotate ${esc(lo.h.name.split(' ')[0])} out</button>`});
+  if(hi.h.id!==s.hosts[0]&&hi.like>(rows.find(r=>r.h.id===s.hosts[0])?.like||0)+0.08)recs.push({t:`<b>${esc(hi.h.name)}</b> is the audience favorite. Give them the lead chair?`,b:`<button class="sm" data-act="hostlead" data-id="${s.id}" data-h="${hi.h.id}">Make ${esc(hi.h.name.split(' ')[0])} the lead</button>`});
+ }
+ for(const r of rows){const yrs=(G.t-(r.h.onShowT??G.t))/52;if(yrs>=7&&r.tr<-0.03)recs.push({t:`<b>${esc(r.h.name)}</b> has been on ${Math.floor(yrs)} years and is slipping. A graceful exit now beats a messy one later.`,b:`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${r.h.id}">Plan a successor</button>`});if(r.h.contract<=26&&r.like>0.6)recs.push({t:`Fan favorite <b>${esc(r.h.name)}</b> has ${r.h.contract} weeks left on their contract. Lock them up before a rival calls.`,b:''})}
+ if(dy){const missing=ARCH.filter(a=>!H.some(h=>h.arch===a));
+  if(dy.div<0.75)recs.push({t:`Two hosts play the same role, so the table feels redundant. Add a ${esc(missing[0]||'new voice')} instead.`,b:''});
+  if(dy.label==='Toxic')recs.push({t:`The panel is toxic: <b>${esc(dy.worst.a.name)}</b> and <b>${esc(dy.worst.b.name)}</b> can't stand each other${s.drama>=60?', and even fight-loving viewers are tuning out':''}.`,b:`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${(s.hl[dy.worst.a.id]||0)<(s.hl[dy.worst.b.id]||0)?dy.worst.a.id:dy.worst.b.id}">Replace the less-liked one</button>`});
+  if(H.length<f.seats[1])recs.push({t:`There's room for ${f.seats[1]-H.length} more seat${f.seats[1]-H.length>1?'s':''}. Missing voices: ${missing.slice(0,2).map(esc).join(', ')}.`,b:`<button class="sm" data-act="addhost" data-id="${s.id}">Add a seat</button>`});
+ }
+ const d=s.drama/100;
+ if(s.kind!=='news'){if(d<app-0.25)recs.push({t:`Audiences right now want more fireworks than you're giving them (they're at ${Math.round(app*100)}, you're at ${s.drama}).`,b:`<button class="sm" data-act="talkdrama" data-id="${s.id}" data-v="${Math.min(100,s.drama+25)}">Turn up the drama</button>`});
+  if(d>app+0.2)recs.push({t:`The fighting is more than audiences want right now, and it's costing advertiser goodwill.`,b:`<button class="sm" data-act="talkdrama" data-id="${s.id}" data-v="${Math.max(0,s.drama-25)}">Dial it down</button>`})}
+ else if(d>0.4)recs.push({t:'Shouting matches are eroding the news division\'s credibility.',b:`<button class="sm" data-act="talkdrama" data-id="${s.id}" data-v="15">Calm it down</button>`});
+ if(!recs.length)recs.push({t:'The team says: keep this group together. It works.',b:''});
+ return {rows,dy,app,recs};
+}
+function talkBox(s){
+ if(!(s.kind==='talk'||s.kind==='news'||s.family))return '';talkDefaults(s);
+ const lv=DRAMA_LV.map(([v,n,d])=>`<button class="sm ${dramaLabel(s.drama)===n?'pri':''}" data-act="talkdrama" data-id="${s.id}" data-v="${v===0?15:v===35?45:78}" title="${d}">${n}</button>`).join('');
+ const app=dramaApp(s.kind==='news');
+ let h=`<h4>Producer's mandate: how much drama?</h4><div class="row" style="gap:4px">${lv}</div><p class="tiny dim">Now: <b>${dramaLabel(s.drama)}</b> (${s.drama}/100). Audiences in ${G.year} want about ${Math.round(app*100)}/100.${s.kind==='news'?' News viewers punish shouting.':''}</p>`;
+ if(s.family){const F=s.family;h+=`<h4>The ${esc(F.name)} family</h4><p class="tiny dim">${esc(F.type)} · family mood ${pct(F.mood)}${F.mood<0.35?' <span class="warn">unhappy: they may quit or demand more</span>':''}</p><div class="hl">${F.members.map(m=>`<div class="hlr"><span><b>${esc(m.name)}</b> <span class="tiny dim">${esc(m.rel)} · ${esc(m.role)}</span></span>${bar(m.like,m.like>0.6?'var(--good)':m.like<0.4?'var(--bad)':'var(--sup)')}<span class="tiny">${Math.round(m.like*100)}</span></div>`).join('')}</div>${(()=>{const top=[...F.members].sort((a,b)=>b.like-a.like)[0];const r=[];if(top&&top.like>0.68)r.push(`<b>${esc(top.name)}</b> is the breakout: viewers can't get enough. Feature them more, or think about a spinoff.`);if(F.mood<0.4)r.push(`The family is fed up with how they're being edited. <button class="sm" data-act="talkdrama" data-id="${s.id}" data-v="${Math.max(0,s.drama-25)}">Ease off the drama</button>`);else if(s.drama<dramaApp(false)*100-20)r.push(`It's a bit too sweet for ${G.year} audiences. <button class="sm" data-act="talkdrama" data-id="${s.id}" data-v="${s.drama+25}">Stir things up</button>`);return r.length?`<ul>${r.map(x=>`<li class="small">${x}</li>`).join('')}</ul>`:''})()}`;return h}
+ const R=talkReviewData(s);
+ h+=`<h4>How viewers feel about the hosts</h4><div class="hl">${R.rows.map(r=>`<div class="hlr"><span><b>${esc(r.h.name)}</b> <span class="tiny dim">${esc(r.h.arch)}${r.h.celeb?' · '+esc(r.h.celeb.label):''}</span></span>${bar(r.like,r.like>0.62?'var(--good)':r.like<0.42?'var(--bad)':'var(--sup)')}<span class="tiny">${Math.round(r.like*100)} ${r.tr>0.02?'<span class="good">▲</span>':r.tr<-0.02?'<span class="bad">▼</span>':''}</span></div>`).join('')}</div>`;
+ if(R.dy)h+=`<p class="small">Group dynamics: <b class="${R.dy.sc>=0.56?'good':R.dy.sc<0.4?'bad':''}">${R.dy.label}</b> (${Math.round(R.dy.sc*100)}/100). Best pair: ${esc(R.dy.best.a.name.split(' ')[0])} & ${esc(R.dy.best.b.name.split(' ')[0])}. ${R.dy.worst.c<-0.1?`Friction: ${esc(R.dy.worst.a.name.split(' ')[0])} vs ${esc(R.dy.worst.b.name.split(' ')[0])}.`:''}</p>`;
+ return h;
+}
+
+// ================= CELEBRITY & REALITY DESK =================
+const CELEB_T={
+ alist:{n:'A-list star',from:1985,d:'Instant buzz and advertiser interest. Very expensive, hard to land, and may not be any good at talk.'},
+ washed:{n:'Washed-up star',from:1985,d:'Cheap and hungry for a comeback. Nostalgia pulls older viewers; scandal risk is high. A hit could revive their career.'},
+ spouse:{n:'Famous spouse',from:1985,d:'Married (or formerly married) to someone famous. Tabloid curiosity and drama, but polarizing.'},
+ athlete:{n:'Retired athlete',from:1985,d:'Warm and recognizable, with a built-in male audience. Rarely funny.'},
+ musician:{n:'Pop star',from:1985,d:'Young fans and big guest bookings. Unpredictable schedules.'},
+ reality:{n:'Reality TV breakout',from:2001,d:'Cheap, loud and young-skewing. Advertisers are wary.'},
+ influencer:{n:'Social media star',from:2012,d:'Huge online following that may or may not turn up on TV.'},
+};
+const SPOUSE_OF=['a rock legend','an NFL quarterback','a pop diva','a disgraced senator','a billionaire developer','a movie action hero','a famous TV preacher','a heavyweight champ','a country superstar','a late-night icon'];
+const WASHED_FROM=['a 70s sitcom','a cancelled cop show','a teen heartthrob run','a one-hit-wonder band','a cult sci-fi series','a blockbuster in the 80s','a beloved kids\' show','a variety hour'];
+const FAM_T=[
+ {k:'rock',n:'Rock-star family',from:1995,appeal:0.85,edge:60,youth:0.75,d:'An aging rocker, his chaotic family and their mansion.'},
+ {k:'athlete',n:'Famous athlete\'s family',from:1990,appeal:0.7,edge:35,youth:0.55,d:'Life at home with a sports legend.'},
+ {k:'southern',n:'Big Southern clan',from:1990,appeal:0.72,edge:40,youth:0.5,d:'A huge, loud, loving family business down South.'},
+ {k:'social',n:'Wealthy socialites',from:1995,appeal:0.78,edge:55,youth:0.65,d:'Rich, glamorous and constantly feuding.'},
+ {k:'shop',n:'Small-town family business',from:1989,appeal:0.6,edge:20,youth:0.4,d:'Three generations running a quirky family shop.'},
+ {k:'pageant',n:'Pageant family',from:2005,appeal:0.7,edge:50,youth:0.6,d:'A stage parent and kids chasing crowns.'},
+ {k:'exwife',n:'A celebrity\'s ex-wife and kids',from:1998,appeal:0.76,edge:55,youth:0.6,d:'The ex-wife of someone famous, rebuilding in public.'},
+ {k:'immig',n:'Multi-generation immigrant family',from:1995,appeal:0.62,edge:25,youth:0.5,d:'Grandparents, parents and teens balancing two cultures under one roof.'},
+ {k:'big',n:'Super-sized family',from:2004,appeal:0.68,edge:25,youth:0.45,d:'Parents and a dozen kids. Heartwarming chaos.'},
+];
+const FAM_ROLES=[['Head of the house','Dad','m'],['Heart of the family','Mom','f'],['Wildcard','Teen',''],['Peacemaker','Sibling',''],['Breakout','Kid',''],['Matriarch','Grandma','f'],['Storyteller','Grandpa','m']];
+const isFem=first=>FIRST.indexOf(first)%2===1;
+const firstOf=g=>pick(FIRST.filter((_,i)=>g==='f'?i%2===1:g==='m'?i%2===0:true));
+function mkCeleb(type){
+ const o={src:'celeb'};
+ if(type==='alist')Object.assign(o,{fame:rnd(0.85,0.98),ego:0.25,skill:rnd(0.25,0.9),comedy:rnd(0.2,0.9),arch:pick(['Pop-culture comedian','Warm veteran','Sardonic satirist'])});
+ if(type==='washed')Object.assign(o,{fame:rnd(0.35,0.55),skill:rnd(0.3,0.85),scandal:0.3,warmth:rnd(0.4,0.9),age:ri(48,68),arch:pick(['Warm veteran','Sardonic satirist','Pop-culture comedian'])});
+ if(type==='spouse')Object.assign(o,{fame:rnd(0.5,0.75),skill:rnd(0.15,0.65),scandal:0.2,ego:0.1,arch:pick(['Relatable parent','Provocative firebrand'])});
+ if(type==='athlete')Object.assign(o,{fame:rnd(0.6,0.85),comedy:rnd(0.1,0.45),warmth:rnd(0.5,0.9),cred:rnd(0.3,0.6),arch:pick(['Warm veteran','Relatable parent'])});
+ if(type==='musician')Object.assign(o,{fame:rnd(0.65,0.9),ego:0.2,scandal:0.15,age:ri(22,40),arch:'Pop-culture comedian'});
+ if(type==='reality')Object.assign(o,{fame:rnd(0.4,0.65),scandal:0.3,warmth:rnd(0.3,0.8),age:ri(22,35),arch:pick(['Provocative firebrand','Pop-culture comedian'])});
+ if(type==='influencer')Object.assign(o,{fame:rnd(0.35,0.6),age:ri(19,30),skill:rnd(0.1,0.7),arch:pick(['Pop-culture comedian','Relatable parent'])});
+ const t=mkTalent('host','A',o);t.known.skill=false;
+ if(type==='spouse'&&chance(0.75)&&!isFem(t.name.split(' ')[0]))t.name=firstOf('f')+' '+t.name.split(' ').slice(1).join(' ');
+ const label=type==='spouse'?`${isFem(t.name.split(' ')[0])?pick(['Wife','Ex-wife']):pick(['Husband','Ex-husband'])} of ${pick(SPOUSE_OF)}`:type==='washed'?`Star of ${pick(WASHED_FROM)}`:CELEB_T[type].n;
+ t.celeb={type,label,fee:({alist:6,washed:0.6,spouse:1.2,athlete:2,musician:3,reality:0.8,influencer:1})[type]*talentInf()*rnd(0.8,1.25)};
+ t.pay=({alist:0.5,washed:0.06,spouse:0.1,athlete:0.15,musician:0.25,reality:0.06,influencer:0.08})[type]*talentInf()*rnd(0.8,1.2);
+ t.net='celeb';t.celebUntil=G.t+10;
+ return t;
+}
+function refreshCelebs(force){
+ G.talent=G.talent.filter(t=>!(t.net==='celeb'&&t.celebUntil<=G.t));
+ const have=G.talent.filter(t=>t.net==='celeb');
+ if(have.length<3||force){const types=Object.keys(CELEB_T).filter(k=>CELEB_T[k].from<=G.year);const want=['alist','washed','spouse',pick(types),pick(types)];
+  for(const tp of want.slice(0,5-have.length))mkCeleb(tp)}
+ if(!G.famOffers||G.famOffers.until<=G.t){const L=FAM_T.filter(f=>f.from<=G.year);G.famOffers={until:G.t+12,list:shuffle([...L]).slice(0,3).map(f=>mkFamily(f))}}
+}
+function mkFamily(f){
+ const sur=mkName().split(' ').pop();const n=ri(3,6);
+ const roles=shuffle([...FAM_ROLES]).slice(0,n);if(!roles.some(r=>r[0]==='Wildcard'))roles[0]=FAM_ROLES[2];
+ const used=new Set();const members=roles.map(([role,rel,g])=>{const b=rnd(0.3,0.85);let f,k=0;do{f=firstOf(g)}while(used.has(f)&&k++<30);used.add(f);return {name:f+' '+sur,role,rel,base:b,like:b}});
+ const fee=(0.4+f.appeal*0.8)*costInf()*rnd(0.8,1.3);
+ return {k:f.k,type:f.n,d:f.d,name:sur,members,appeal:clamp(f.appeal+rnd(-0.12,0.12)),edge:f.edge,youth:f.youth,fee,mood:0.75,
+  title:pick([`Life with the ${sur}s`,`The ${sur}s`,`Meet the ${sur}s`,`All in with the ${sur}s`,`At Home with the ${sur}s`,`${sur} Family Values`,`Keeping It ${sur}`])};
+}
+function celebAccept(t){
+ const tp=t.celeb.type;const base={alist:0.12,washed:0.85,spouse:0.7,athlete:0.55,musician:0.35,reality:0.85,influencer:0.6}[tp];
+ return clamp(base+clearance()*0.3+G.prestige/300+(hasPerk?.('la')?0.05:0)-(tp==='alist'&&G.year<1990?0.08:0),0.05,0.95);
+}
+function launchFamily(F){
+ const s=mkShow({title:F.title,g:'reality',kind:'unscripted',tone:'soapy',q:clamp(0.45+F.appeal*0.3+rnd(-0.08,0.08)),broad:clamp(0.4+F.appeal*0.3),youth:F.youth,edge:F.edge,rep:0,buzz:0.15+F.appeal*0.2,cast:[],eps:G.year<2008?13:10,costBase:GEN.reality.cost*0.7,log:F.d});
+ s.owned=true;s.family={name:F.name,type:F.type,members:F.members,appeal:F.appeal,mood:F.mood,fresh:G.t+10,done:[]};s.drama=55;
+ press('Broadcast Ledger',`${G.net.name} orders "${s.title}", a fly-on-the-wall look at the ${F.name} family`);
+ return s;
+}
+// ----- yearly talk & reality review
+function queueTalkReview(){if(G.shows.some(s=>s.status==='air'&&((s.kind==='talk'||s.kind==='news')&&s.hosts?.length||s.family)))queueReport({k:'talkrev',y:G.year})}
+function resetTalkYear(){for(const s of G.shows)if(s.hl){s.hlY={...s.hl}}}
+
+// ================= TALK & REALITY DRAMA EVENTS =================
+MAJOR_EVT.push('onairFight','fanFave','walkoff','comeback','famSplit','famSpin','famRaise');
+const grudge=(a,b)=>{if(a&&b&&!a.grudges.includes(b.id))a.grudges.push(b.id)};
+const ungrudge=(a,b)=>{if(a&&b){a.grudges=a.grudges.filter(x=>x!==b.id);b.grudges=b.grudges.filter(x=>x!==a.id)}};
+Object.assign(EVT,{
+ onairFight:{make:c=>({title:`On-air blowup on "${sn(c.s)}"`,body:`${nm(c.a)} and ${nm(c.b)} got into a screaming match live on the air. The clip is everywhere, the switchboard is jammed, and both are refusing to sit together tomorrow.`,from:'Executive producer',
+  choices:[{l:'Lean in: promote the clip',d:'Big buzz and ratings bump; sponsors and the two hosts are unhappy'},{l:'Make peace: producers mediate',d:'Calms it down; may not stick'},{l:`Suspend ${nm(c.a)} for a week`,d:'Sends a message; they may hold a grudge'},{l:'Ignore it',d:'Let it blow over'}],def:1}),
+  resolve:(c,i)=>{const s=S(c.s),a=T(c.a),b=T(c.b);if(!s||!a||!b)return '';
+   if(i===0){s.buzz=clamp(s.buzz+0.12);s.spike=G.t+3;G.adConf=clamp(G.adConf-2,0,100);a.morale=clamp(a.morale-0.05);b.morale=clamp(b.morale-0.05);grudge(a,b);grudge(b,a);press('TV Tattler',`WATCH: ${a.name} and ${b.name} go at it on "${s.title}"`);return 'The clip ran on every entertainment show. Ratings will spike, but the feud is now personal.'}
+   if(i===1){G.cash-=0.08;if(chance(0.6)){ungrudge(a,b);a.morale=clamp(a.morale+0.06);b.morale=clamp(b.morale+0.06);return 'They hugged it out on air the next day. Viewers loved it.'}return 'They nodded through the meeting and went right back to sniping.'}
+   if(i===2){a.morale=clamp(a.morale-0.18);grudge(a,b);s.drama=Math.max(0,s.drama-10);if(a.ego>0.7&&chance(0.4)){press('TV Tattler',`${a.name} blasts network bosses after suspension`);G.adConf=clamp(G.adConf-1,0,100)}return `${esc(a.name)} sat out a week, fuming.`}
+   return 'It faded in a few days.'}},
+ hostLeak:{make:c=>({title:`${nm(c.a)} is leaking about ${nm(c.b)}`,body:`A tabloid ran a "source close to the show" story calling ${nm(c.b)} a diva who bullies staff. Everyone knows it came from ${nm(c.a)}.`,from:'Head of PR',
+  choices:[{l:`Back ${nm(c.b)} publicly`,d:`${nm(c.a)} is furious`},{l:`Quietly side with ${nm(c.a)}`,d:`${nm(c.b)} may walk`},{l:'Fine them both and gag the set',d:'Costs morale, ends the leaks'}],def:2}),
+  resolve:(c,i)=>{const s=S(c.s),a=T(c.a),b=T(c.b);if(!s||!a||!b)return '';
+   if(i===0){a.morale=clamp(a.morale-0.15);b.morale=clamp(b.morale+0.1);grudge(a,b);return `${esc(b.name)} is grateful. ${esc(a.name)} is not.`}
+   if(i===1){b.morale=clamp(b.morale-0.2);grudge(b,a);if(b.morale<0.3&&chance(0.4)){fire(b,'walked out');return `${esc(b.name)} walked off the show.`}return `${esc(b.name)} is miserable but staying, for now.`}
+   a.morale=clamp(a.morale-0.08);b.morale=clamp(b.morale-0.08);s.drama=Math.max(0,s.drama-8);return 'The leaks stopped. The set is tense but quiet.'}},
+ fanFave:{make:c=>({title:`Viewers are falling for ${nm(c.h)}`,body:`${nm(c.h)} is outscoring the lead host of "${sn(c.s)}" with viewers. Their agent wants a raise and a bigger role.`,from:'Research department',
+  choices:[{l:'Promote them to lead and give a raise',d:'40% raise; the current lead may sulk'},{l:'Give a raise, keep the seating',d:'25% raise'},{l:'Say no',d:'They may start shopping themselves around'}],def:1}),
+  resolve:(c,i)=>{const s=S(c.s),h=T(c.h);if(!s||!h)return '';
+   if(i===0){h.pay*=1.4;h.morale=clamp(h.morale+0.2);const old=T(s.hosts[0]);s.hosts=[h.id,...s.hosts.filter(x=>x!==h.id)];if(old){old.morale=clamp(old.morale-0.15);if(old.ego>0.7)grudge(old,h)}return `${esc(h.name)} takes the lead chair.`}
+   if(i===1){h.pay*=1.25;h.morale=clamp(h.morale+0.1);return 'Done. They\'re happy.'}
+   h.morale=clamp(h.morale-0.2);if(chance(0.3))h.contract=Math.min(h.contract,20);return `${esc(h.name)} is hurt. Their agent is taking calls.`}},
+ hotTake:{make:c=>({title:`${nm(c.h)} said WHAT on air?`,body:`On "${sn(c.s)}", ${nm(c.h)} made a remark that has advocacy groups demanding an apology and two sponsors "reviewing" their buys. It is also the most-talked-about moment of the week.`,from:'Standards & practices',
+  choices:[{l:'Stand by them',d:'Buzz up, sponsors pull back'},{l:'On-air apology',d:'Damage contained; they resent it'},{l:'Suspend them for two weeks',d:'Sponsors relax; fans of the host revolt'}],def:1}),
+  resolve:(c,i)=>{const s=S(c.s),h=T(c.h);if(!s||!h)return '';
+   if(i===0){s.buzz=clamp(s.buzz+0.1);G.adConf=clamp(G.adConf-4,0,100);G.fccHeat=(G.fccHeat||0)+1;return 'The controversy fed itself for a week. Sponsors are skittish.'}
+   if(i===1){h.morale=clamp(h.morale-0.1);G.adConf=clamp(G.adConf+1,0,100);return 'A carefully worded apology. Advertisers exhaled.'}
+   h.morale=clamp(h.morale-0.25);s.buzz=clamp(s.buzz-0.05);G.adConf=clamp(G.adConf+2,0,100);return `Fans picketed outside the studio demanding ${esc(h.name)} back.`}},
+ walkoff:{make:c=>({title:`${nm(c.h)} walked off the set mid-show`,body:`Unhappy for months, ${nm(c.h)} unclipped their mic during a live segment of "${sn(c.s)}" and left. Their agent says they won't be back without changes.`,from:'Executive producer',
+  choices:[{l:'Bring them back with a 30% raise',d:'Morale restored'},{l:'Dock their pay and order them back',d:'They may quit'},{l:'Let them go',d:'Replace them'}],def:0}),
+  resolve:(c,i)=>{const s=S(c.s),h=T(c.h);if(!s||!h)return '';
+   if(i===0){h.pay*=1.3;h.morale=clamp(h.morale+0.3);return `${esc(h.name)} is back, smiling for the cameras.`}
+   if(i===1){if(chance(0.45)){fire(h,'walked out');return `${esc(h.name)} quit for good. Find a replacement in News & talk.`}h.morale=clamp(h.morale+0.05);return 'They came back, grumbling.'}
+   fire(h,'walked out');return `${esc(h.name)} is gone. Open the show to add a new host.`}},
+ celebDiva:{make:c=>({title:`Celebrity demands on "${sn(c.s)}"`,body:`${nm(c.h)} wants a bigger dressing room, approval over guests, and a private jet to tapings. Staff are threatening to quit over their behavior.`,from:'Executive producer',
+  choices:[{l:'Give them what they want',d:'Costs money; staff morale suffers'},{l:'Push back politely',d:'They may sulk or walk'},{l:'Leak their demands to the press',d:'Embarrasses them; buzz up'}],def:1}),
+  resolve:(c,i)=>{const s=S(c.s),h=T(c.h);if(!s||!h)return '';
+   if(i===0){G.cash-=0.3*talentInf();h.morale=clamp(h.morale+0.2);for(const o of s.hosts.map(T))if(o&&o!==h)o.morale=clamp(o.morale-0.08);return 'The star is happy. Nobody else is.'}
+   if(i===1){h.morale=clamp(h.morale-0.12);if(h.ego>0.8&&chance(0.25)){fire(h,'walked out');return `${esc(h.name)} quit in a huff. The tabloids are thrilled.`}return 'They grumbled but showed up.'}
+   s.buzz=clamp(s.buzz+0.08);h.morale=clamp(h.morale-0.25);grudge(h,{id:'net'});return 'The rider list became a late-night punchline.'}},
+ comeback:{make:c=>{const s=S(c.s);const good=(s?.hl?.[c.h]||0)>0.55;c.good=good;return {title:good?`${nm(c.h)}'s comeback is real`:`${nm(c.h)} is struggling`,body:good?`Magazine covers are calling ${nm(c.h)}'s show the comeback of the year. Their old fans are back, and Hollywood is calling again: they want to cut down to three days a week for a film.`:`Old habits: ${nm(c.h)} showed up late and unprepared twice this month, and the tabloids smell a relapse story.`,from:'Head of talent',
+  choices:good?[{l:'Celebrate it: big promo campaign',d:'Buzz up'},{l:'Allow the film schedule',d:'They\'re grateful; fewer live shows'},{l:'Hold them to the contract',d:'They may resent it'}]:[{l:'Get them help, quietly',d:'Costs money; may save the show'},{l:'Lay down the law',d:'Shape up or ship out'},{l:'Cut ties now',d:'Fire them'}],def:0}},
+  resolve:(c,i)=>{const s=S(c.s),h=T(c.h);if(!s||!h)return '';
+   if(c.good){h.celeb.comeback=true;h.fame=clamp(h.fame+0.15);if(i===0){G.cash-=0.2;s.buzz=clamp(s.buzz+0.12);return 'The comeback narrative is everywhere.'}if(i===1){h.morale=clamp(h.morale+0.2);s.buzz=clamp(s.buzz-0.03);return 'They\'re loyal for life now.'}h.morale=clamp(h.morale-0.15);return 'They\'re showing up, but the warmth is gone.'}
+   if(i===0){G.cash-=0.15;if(chance(0.65)){h.morale=clamp(h.morale+0.2);h.celeb.comeback=true;return 'They got sober and came back stronger. A real redemption story.'}return 'It didn\'t take. The problems continue.'}
+   if(i===1){if(chance(0.5)){h.morale=clamp(h.morale+0.05);return 'They straightened up, for now.'}fire(h,'fired');return 'Another no-show. They are off the show.'}
+   fire(h,'fired');return 'Cut loose. The press is unkind to everyone.'}},
+ famFight:{make:c=>{const s=S(c.s);const F=s?.family;if(!F)return null;const a=pick(F.members),b=pick(F.members.filter(m=>m!==a));if(!b)return null;c.a=a.name;c.b=b.name;return {title:`Family fight on "${sn(c.s)}"`,body:`${esc(a.name)} (${a.rel}) and ${esc(b.name)} (${b.rel}) had a blowout at the dinner table, and the cameras got all of it. The family wants it cut.`,from:'Reality producer',
+  choices:[{l:'Air every second',d:'Ratings spike; family mood drops'},{l:'Cut it down, keep the highlights',d:'A compromise'},{l:'Cut it entirely',d:'The family trusts you more'}],def:1}},
+  resolve:(c,i)=>{const s=S(c.s);const F=s?.family;if(!F)return '';
+   if(i===0){s.spike=G.t+2;s.buzz=clamp(s.buzz+0.08);F.mood=clamp(F.mood-0.18);return 'Water-cooler gold. The family isn\'t speaking to the producers.'}
+   if(i===1){s.buzz=clamp(s.buzz+0.03);F.mood=clamp(F.mood-0.05);return 'A tense but fair edit.'}
+   F.mood=clamp(F.mood+0.1);return 'The family appreciated it.'}},
+ famArrest:{make:c=>{const s=S(c.s);const F=s?.family;if(!F)return null;const m=F.members.find(m=>m.role==='Wildcard')||pick(F.members);c.m=m.name;(F.done||(F.done=[])).push('famArrest');return {title:`${esc(m.name)} arrested`,body:`${esc(m.name)} from "${sn(c.s)}" was arrested over the weekend. Paparazzi photos are everywhere. Sponsors are calling.`,from:'Head of PR',
+  choices:[{l:'Build an episode around it',d:'Huge ratings; sponsors flee'},{l:'Pause production a week',d:'Shows respect; loses a week'},{l:`Write ${esc(m.name)} out of the show`,d:'Sponsors stay; fans split'}],def:1}},
+  resolve:(c,i)=>{const s=S(c.s);const F=s?.family;if(!F)return '';const m=F.members.find(x=>x.name===c.m);
+   if(i===0){s.spike=G.t+3;s.buzz=clamp(s.buzz+0.12);G.adConf=clamp(G.adConf-3,0,100);return 'The "legal drama" episode was the most-watched of the season.'}
+   if(i===1){F.mood=clamp(F.mood+0.08);return 'The family is grateful.'}
+   if(m)F.members=F.members.filter(x=>x!==m);G.adConf=clamp(G.adConf+1,0,100);return `${esc(c.m)} is off the show.`}},
+ famSplit:{make:c=>{const s=S(c.s);const F=s?.family;if(!F)return null;(F.done||(F.done=[])).push('famSplit');return {title:`The ${esc(F.name)} parents are splitting up`,body:`They told the producers before they told the kids. They'll allow it on camera, for more money.`,from:'Reality producer',
+  choices:[{l:'Film the divorce (pay up)',d:'A ratings event; critics call it exploitative'},{l:'Give them privacy',d:'The show loses its heart for a while'}],def:0}},
+  resolve:(c,i)=>{const s=S(c.s);const F=s?.family;if(!F)return '';
+   if(i===0){G.cash-=0.25*costInf();s.spike=G.t+4;s.buzz=clamp(s.buzz+0.15);G.prestige=Math.max(0,G.prestige-2);return 'The divorce special drew the show\'s biggest audience ever.'}
+   F.mood=clamp(F.mood+0.15);s.q=clamp(s.q-0.04);return 'A classy choice. The show feels a bit flat.'}},
+ famSpin:{make:c=>{const s=S(c.s);const F=s?.family;if(!F)return null;const m=[...F.members].sort((a,b)=>b.like-a.like)[0];c.m=m.name;(F.done||(F.done=[])).push('famSpin');return {title:`${esc(m.name)} wants their own show`,body:`Viewers love ${esc(m.name)} (${Math.round(m.like*100)}/100 with audiences). Their new manager is pitching a spinoff, and a cable channel is interested.`,from:'Head of alternative programming',
+  choices:[{l:'Order a spinoff (6 episodes)',d:'A new show on the shelf'},{l:'Give them more screen time instead',d:'Raises the main show'},{l:'Pass',d:'They might leave for cable'}],def:1}},
+  resolve:(c,i)=>{const s=S(c.s);const F=s?.family;if(!F)return '';const m=F.members.find(x=>x.name===c.m);
+   if(i===0&&m){const ns=launchFamily({...F,title:`${m.name.split(' ')[0]} Takes ${pick(['Vegas','Hollywood','Manhattan','Miami','Nashville'])}`,members:[{...m}],appeal:clamp(F.appeal*0.9+m.like*0.2),d:`${m.name} strikes out on their own.`,type:F.type});ns.eps=6;F.members=F.members.filter(x=>x!==m);return `"${ns.title}" is on the shelf.`}
+   if(i===1&&m){m.like=clamp(m.like+0.05);s.buzz=clamp(s.buzz+0.05);return 'More screen time for the breakout.'}
+   if(m&&chance(0.4)){F.members=F.members.filter(x=>x!==m);return `${esc(c.m)} left for a cable deal.`}return 'They stayed, for now.'}},
+ famRaise:{make:c=>{const s=S(c.s);const F=s?.family;if(!F)return null;(F.done||(F.done=[])).push('famRaise');return {title:`The ${esc(F.name)}s want a raise`,body:`Now that they're famous, the family has hired an agent. They want double their fee per episode, or they'll take the show to cable.`,from:'Business affairs',
+  choices:[{l:'Pay up',d:'Costs per episode rise 30%'},{l:'Meet halfway',d:'Costs up 15%; family a bit sour'},{l:'Call their bluff',d:'They might walk'}],def:1}},
+  resolve:(c,i)=>{const s=S(c.s);const F=s?.family;if(!F)return '';
+   if(i===0){s.costMult=(s.costMult||1)*1.3;F.mood=clamp(F.mood+0.15);return 'The family is happy.'}
+   if(i===1){s.costMult=(s.costMult||1)*1.15;F.mood=clamp(F.mood-0.03);return 'Deal done.'}
+   if(chance(0.35+(1-F.mood)*0.3)){s.eps=s.aired;F.mood=0.2;press('Broadcast Ledger',`The ${F.name}s walk away from "${s.title}"`);return 'They walked. This is the last episode.'}F.mood=clamp(F.mood-0.1);return 'They blinked. Same deal, worse mood.'}},
+});
 // ================= UI STATE =================
 const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150,diff:'easy',autoMemo:true},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
 const $=id=>document.getElementById(id);
@@ -1939,9 +2340,10 @@ function onAirRows(){
 }
 TABV.sched=()=>{
  const L=G.last;const sw=inSweeps();const v=UI.sv||'grid';
- const tabs=`<div class="row segs" style="gap:4px;margin-bottom:12px">${[['grid','Week grid'],['list','Everything on the air'],['rivals','Rivals & sweeps']].map(([k,n])=>`<button class="sm ${v===k?'pri':''}" data-act="sv" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}<button class="sm" data-act="report">Season report</button></div>`;
+ const tabs=`<div class="row segs" style="gap:4px;margin-bottom:12px">${[['grid','Week grid'],['year','Season planner'],['list','Everything on the air'],['rivals','Rivals & sweeps']].map(([k,n])=>`<button class="sm ${v===k?'pri':''}" data-act="sv" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span><span class="pill" style="border-color:${phaseOf().col};color:${phaseOf().col}" title="${phaseOf().d}">${phaseOf().n}</span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}<button class="sm" data-act="report">Season report</button></div>`;
  if(v==='list')return tabs+schedList(sw);
  if(v==='rivals')return tabs+schedRivals();
+ if(v==='year')return tabs+schedYear();
  let grid=`<div class="hd"></div>${CELLS.map(c=>`<div class="hd">${c}</div>`).join('')}`;
  for(let n=0;n<7;n++){
   grid+=`<div class="nt">${NIGHTS[n]}</div>`;
@@ -1950,7 +2352,7 @@ TABV.sched=()=>{
    if(id&&c>0&&G.sched[n][c-1]===id)continue;
    let span=1;while(id&&c+span<6&&G.sched[n][c+span]===id)span++;
    const s=id&&S(id);
-   if(s){const o=L?.shows[id];const h=health(s);grid+=`<button class="cell full ${h[0]}" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}" title="${esc(s.title)}: ${h[1]}"><b>${esc(s.title)}</b><span class="tiny">${cellTag(s)}</span>${o?`<br><span class="rt">${f1(o.rating)}</span> <span class="tiny">· ${f1(o.demo)} demo</span>`:''}</button>`}
+   if(s){const o=L?.shows[id];const h=health(s);grid+=`<button class="cell full ${h[0]}" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}" title="${esc(s.title)}: ${h[1]}"><b>${esc(s.title)}</b><span class="tiny">${cellTag(s)}</span>${plansFor(n,c)[0]&&S(plansFor(n,c)[0].id)?`<span class="tiny nextup">Next: ${esc(S(plansFor(n,c)[0].id).title)}</span>`:''}${o?`<br><span class="rt">${f1(o.rating)}</span> <span class="tiny">· ${f1(o.demo)} demo</span>`:''}</button>`}
    else grid+=`<button class="cell" data-act="pick" data-n="${n}" data-c="${c}">Open<br><span class="tiny">+ add</span></button>`;
   }
  }
@@ -2280,10 +2682,10 @@ function slotEst(s,n,c){
  const occ=slotOcc(s,n,c);
  const h=c>>1;const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
  const isNew=s.id==='_proj'?true:s.kind==='synd'?false:s.aired<s.eps;
- let p=showPull({...s,_new:isNew},c);
+ const PH=phaseOf();let p=showPull({...s,_new:isNew},c)*phaseFit(s,PH,isNew&&s.aired<2);
  const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
  p=p+(prevP-p)*0.32*(same?1:0.55);
- const rv=G.rivals.map(r=>r.grid[n][h].pull);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
+ const rv=G.rivals.map(r=>r.grid[n][h].pull*PH.rv);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h]*PH.hut;
  const rating=compete(p,rv,hut).rating*clr;
  const why=[];
  if(prev&&prevP>45)why.push(`follows your ${prev.last?.rel>0.27?'hit ':''}"${esc(prev.title)}"${same?`, which hands it a ${fam[g.fam]||''} audience`:''}`);
@@ -2588,7 +2990,7 @@ MOD.show=m=>{
   return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span>${vetTag(t)}<br><span class="tiny">${onShowW(t)!=null?`On the show ${tenureTxt(onShowW(t))}`:''}${t.contract?` · contract ${t.contract} wk left`:''}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span><span class="row" style="gap:4px">${isCast&&i>0?`${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button>`:''}${i>=0&&(s.kind==='scripted'||s.kind==='unscripted')&&s.status!=='cancelled'&&s.status!=='done'?`<button class="sm" data-act="recastm" data-id="${s.id}" data-t="${t.id}" title="A new actor takes over this character">Recast</button>`:''}${s.status!=='cancelled'&&s.status!=='done'&&s.kind!=='synd'&&s.kind!=='movie'?`<button class="sm ghost" data-act="firem" data-id="${t.id}">Fire</button>`:''}</span></div>`}).join('')}</div>
  ${(s.kind==='scripted'||s.kind==='unscripted'||isTalkS(s))&&(s.status==='air'||s.status==='ready')?`<p class="row" style="gap:6px;align-items:center">${s.kind==='scripted'||s.kind==='unscripted'?`<button class="sm" data-act="addcastm" data-id="${s.id}">Add a cast member</button>`:''}<button class="sm ${rwDiag(s).length?'pri':''}" data-act="rework" data-id="${s.id}">${s.shop?`Being reworked (${s.shop.until-G.t} wk)`:'Rework the show'}</button><span class="tiny dim">${s.shop?'New episodes are being rewritten.':rwDiag(s).length?`The team sees ${rwDiag(s).length} thing${rwDiag(s).length>1?'s':''} to fix.`:'Script doctor, retool, new tone, new audience.'}</span></p>`:''}
  ${s.alumni?.length?`<h4>Former cast & crew</h4><ul class="small" style="margin:0;padding-left:18px">${s.alumni.slice(-8).reverse().map(a=>`<li><b>${esc(a.name)}</b> (${esc(a.role)}) · ${tenureTxt(a.to-a.from)} on the show${a.why?`, ${esc(a.why)}`:''}</li>`).join('')}</ul>`:''}
- ${syndBox(s)}
+ ${syndBox(s)}${talkBox(s)}
  ${s.past?.length?`<h4>Season history</h4><div class="scroll"><table><thead><tr><th>Season</th><th class="n">Avg rating</th><th class="n">18–49</th><th class="n">Profit</th></tr></thead><tbody>${s.past.slice(-10).reverse().map(p=>`<tr><td>${p.season} <span class="tiny dim">(${p.y})</span></td><td class="n">${f1(p.r)}</td><td class="n">${f1(p.d)}</td><td class="n ${p.profit>=0?'good':'bad'}">${fm(p.profit)}</td></tr>`).join('')}<tr><td><b>${s.season} (now)</b></td><td class="n">${s.ss.n?f1(s.ss.r/s.ss.n):'—'}</td><td class="n">${s.ss.n?f1(s.ss.d/s.ss.n):'—'}</td><td class="n ${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</td></tr></tbody></table></div>`:''}
  ${s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm'?'<p class="tiny dim">Promoting swaps billing with whoever holds that spot. The new lead gets a 15% raise and a morale boost; the demoted star may sulk, especially with a big ego.</p>':''}`:''}
  ${s.kind==='tvm'&&s.aired>=s.eps&&!s.spun?(()=>{const R=s.tvmRes||s.last;const v=R?.rel??0;return `<div class="hint"><b>Turn it into a series?</b> ${R?`It drew a ${f1(R.rating)} rating and ${f1(R.demo)} in 18–49. Your team says: <b class="${v>0.22?'good':v>0.15?'warn':'bad'}">${v>0.27?'a clear yes, audiences loved it':v>0.22?'worth a series':v>0.15?'a gamble: try a short order':'probably not, it was soft'}</b>.`:'It has not aired yet.'} It would become a weekly ${GEN[tvmGenre(s)].n.toLowerCase()}.<div class="row" style="margin-top:6px"><button class="sm" data-act="tvmseries" data-id="${s.id}" data-n="6">Order 6 episodes (tryout)</button><button class="sm ${v>0.22?'pri':''}" data-act="tvmseries" data-id="${s.id}" data-n="13">Order 13 episodes</button></div></div>`})():s.spun?'<p class="small dim">This movie has already been turned into a series.</p>':''}
@@ -2804,6 +3206,47 @@ MOD.addcast=m=>{
  return `<h2>Add a cast member: "${esc(s.title)}"</h2><p class="small dim">They join as a series regular on a three-year deal. ${s.cast.length?'Current cast: '+s.cast.map(T).filter(Boolean).map(t=>esc(t.name)).join(', ')+'.':'The show has no cast right now!'} If they outshine the lead, you can promote them later.</p>
  <div class="pick" style="grid-template-columns:minmax(0,1fr)">${list.map(({t,why},i)=>`<button class="opt" data-act="addcast" data-id="${s.id}" data-t="${t.id}">${tface(t,40)}<span class="sp"><b>${esc(t.name)}</b> ${i<3?'<span class="pill" style="border-color:var(--good)">Recommended</span>':''} <span class="pill">${typeof t.net==='number'?'Poach from '+G.rivals[t.net].ab:t.net==='P'||t.net==='scout'?'Yours':t.tier==='A'?'A-list':'Free agent'}</span><br><span class="tiny dim">${esc(t.style)} · age ${t.age} · fame ${stars(t.fame)} · acting ${t.known.skill?stars(t.skill):'?'} · ${fm(t.pay*(typeof t.net==='number'?1.4:1))}/ep</span><br><span class="tiny">${why.slice(0,3).join(' · ')}</span></span></button>`).join('')||'<p class="dim">Nobody available.</p>'}</div>`;
 };
+
+MOD.planm=m=>{
+ const {n,c}=m;const cur=G.sched[n][c]&&S(G.sched[n][c]);const out=cur?(cur.kind==='tvm'?G.t+Math.max(0,cur.eps-cur.aired):runOutT(cur)):G.t;const t=Math.max(out??G.t,G.t+1);
+ const pl=plansFor(n,c);
+ const cand=G.shows.filter(s=>s.status==='ready'&&eligibleGrid(c).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps)).map(s=>({s,r:phaseEst(s,n,c,t)})).sort((a,b)=>b.r-a.r);
+ return `<h2>What takes over ${NIGHTS[n]} ${CELLS[c]}?</h2>
+ <p class="small">${cur?`<b>${esc(cur.title)}</b> ${cur.aired>=cur.eps?'is already out of new episodes and airing repeats.':`has ${cur.eps-cur.aired} new episode${cur.eps-cur.aired>1?'s':''} left, running out around <b>${tToLabel(t)}</b> (${tToPhase(t).n}).`}`:'This slot is open.'}</p>
+ ${pl.length?`<p class="small">Already planned: ${pl.map((p,i)=>`<b>${esc(S(p.id)?.title||'?')}</b> <button class="sm ghost" data-act="unplan" data-n="${n}" data-c="${c}" data-i="${i}">Cancel</button>`).join(' then ')}</p>`:''}
+ ${cand.length?`<h4>Ready shows, best fit first</h4><div class="pick">${cand.map(({s,r},i)=>`<button class="opt" data-act="planset" data-id="${s.id}" data-n="${n}" data-c="${c}"><span><b>${esc(s.title)}</b>${i===0?' <span class="pill okp">Best fit</span>':''}<br><span class="tiny dim">${kindLabel(s)}${s.log?' · '+esc(s.log):''}</span></span><span class="tiny">est. ${f1(r)}</span></button>`).join('')}</div>
+ <p class="tiny dim">It moves in the week ${cur&&cur.aired<cur.eps?esc(cur.title)+' runs out':'after you plan it'}. ${cur?esc(cur.title)+' goes back to the shelf, where you can renew it later.':''}</p>`:'<p class="small dim">No ready shows fit this slot. Order something in the Writers\' room, or buy a TV movie or reruns.</p>'}
+ ${cur&&(cur.kind==='scripted'||cur.kind==='unscripted')&&cur.owned?`<h4>Or keep it going</h4><p class="small">Order more episodes of <b>${esc(cur.title)}</b> so it doesn't fall into repeats.</p><div class="row">${(G.year<2010?[6,13]:[4,8]).map(k=>`<button data-act="moreeps" data-id="${cur.id}" data-k="${k}">+${k} episodes</button>`).join('')}</div>`:''}
+ <p style="margin-top:12px"><button class="ghost" data-act="close">Close</button></p>`;
+};
+
+// ================= CELEBRITY & REALITY DESK =================
+function celebDesk(){
+ refreshCelebs();
+ const C=G.talent.filter(t=>t.net==='celeb');
+ const F=G.famOffers?.list||[];
+ return `<div class="card" style="margin-top:14px"><h3>Celebrity & reality deals</h3><button class="sm" style="float:right" data-act="talkrev">Talk & reality review</button><p class="tiny dim">Stunt deals: lure a famous name into hosting a talk show, or build a reality show around a family. Agents rotate who's available every few weeks.</p>
+ <h4>Celebrities taking meetings</h4><div class="pick">${C.map(t=>{const T0=CELEB_T[t.celeb.type];const ac=celebAccept(t);return `<div class="opt" style="cursor:default">${tface(t,44)}<span style="flex:1"><b>${esc(t.name)}</b> <span class="pill">${esc(T0.n)}</span><br><span class="tiny">${esc(t.celeb.label)} · age ${t.age} · fame ${stars(t.fame)}</span><br><span class="tiny dim">${T0.d}</span><br><span class="tiny">Signing fee ${fm(t.celeb.fee)} + ${fm(t.pay)}/wk · talk ability unknown until you tape a test · chance they say yes: ${ac>0.7?'good':ac>0.4?'fair':'long shot'}</span>
+  <div class="row" style="gap:4px;margin-top:4px"><button class="sm pri" data-act="celebsign" data-t="${t.id}" data-f="late">Offer a late-night show</button><button class="sm" data-act="celebsign" data-t="${t.id}" data-f="daytalk">Offer a daytime show</button></div></span></div>`}).join('')}</div>
+ <h4 style="margin-top:12px">Reality: families willing to be filmed</h4>${G.year<1989?'<p class="small dim">Reality TV hasn\'t been invented yet. Check back around 1989.</p>':`<div class="pick">${F.map((f,i)=>`<div class="opt" style="cursor:default"><span style="flex:1"><b>"${esc(f.title)}"</b> <span class="pill">${esc(f.type)}</span><br><span class="tiny dim">${esc(f.d)}</span><br><span class="tiny">The family: ${f.members.map(m=>`${esc(m.name.split(' ')[0])} (${esc(m.rel)})`).join(', ')}</span><br><span class="tiny">Star power ${stars(f.appeal)} · ${f.edge>=50?'edgy':'family-friendly'} · fee ${fm(f.fee)}</span>
+  <div class="row" style="gap:4px;margin-top:4px"><button class="sm pri" data-act="famorder" data-i="${i}">Order ${G.year<2008?13:10} episodes</button></div></span></div>`).join('')}</div>${G.year<2000?'<p class="tiny dim">Family docusoaps don\'t really take off until the 2000s, so expect modest ratings for now.</p>':''}`}
+ </div>`;
+}
+{const _news=TABV.news;TABV.news=()=>_news()+celebDesk()}
+
+// ================= YEARLY TALK & REALITY REVIEW =================
+MOD.talkrev=m=>{
+ const L=G.shows.filter(s=>s.status==='air'&&((s.kind==='talk'||s.kind==='news')&&s.hosts?.length||s.family));
+ if(!L.length)return `<h2>Talk & reality review</h2><p class="small dim">No talk shows or reality families on the air.</p><p><button data-act="close">Close</button></p>`;
+ return `<h2>Talk & reality review: ${m.y||G.year}</h2><p class="small dim">Once a year research grades every host and family: how much viewers like them, how the group works together, and whether the drama level matches what audiences want right now (about ${Math.round(dramaApp(false)*100)}/100 for talk in ${G.year}).</p>
+ ${L.map(s=>{const o=G.last?.dp?Object.entries(G.dp).find(([k,v])=>v===s.id):null;const rr=o&&G.last.dp[o[0]];
+  if(s.family)return `<div class="card" style="margin-top:10px"><h3>${esc(s.title)}</h3>${talkBox(s)}${s.family.mood<0.35?'<p class="small warn">The family is unhappy. Ease off the drama or expect demands.</p>':''}</div>`;
+  const R=talkReviewData(s);
+  return `<div class="card" style="margin-top:10px"><h3>${esc(s.title)} <span class="tiny dim">${esc(FMT[s.fmt]?.n||'')} · season ${s.season}${rr?` · ${f1(rr.rating)} rating`:''}</span></h3>
+  ${talkBox(s)}
+  <h4>Team recommendations</h4><ul>${R.recs.map(r=>`<li class="small">${r.t} ${r.b}</li>`).join('')}</ul></div>`}).join('')}
+ <p style="margin-top:12px"><button class="pri" data-act="close">Done</button></p>`;
+};
 // ================= ACTIONS =================
 function migrate(){if(!G)return;if(!G.me)initMe();if(!G.emp)initEmp();G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
  const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
@@ -2920,6 +3363,12 @@ const ACT={
  autofill:()=>{const d=autoFill();toast(d.length?`Scheduled ${d.length} show${d.length>1?'s':''} into open slots. Nothing was bumped.`:'No open slot fits your ready shows. Nothing was moved.');save()},
  unair:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id){G.dp[k]=null;s.status='ready'}toast(`"${s.title}" is back on the shelf`);closeM();save()},
  sv:d=>{UI.sv=d.v;render()},
+ planm:d=>openM('planm',{n:+d.n,c:+d.c}),
+ planset:d=>{const n=+d.n,c=+d.c;const s=S(d.id);if(!s)return;G.plan=G.plan||{};for(const k in (G.plan||{}))G.plan[k]=G.plan[k].filter(p=>p.id!==s.id);G.plan[planKey(n,c)]=[];addPlan(n,c,s.id,'out');const cur=G.sched[n][c]&&S(G.sched[n][c]);
+  if(!cur||cur.aired>=cur.eps&&cur.kind!=='talk'&&cur.kind!=='news'&&cur.kind!=='synd'){tickPlan()}else toast(`"${s.title}" will take over ${NIGHTS[n]} ${CELLS[c]} when "${cur.title}" runs out`);closeM();save();render()},
+ planat:d=>{const n=+d.n,c=+d.c;const s=S(d.id);if(!s)return;for(const k in (G.plan||{}))G.plan[k]=G.plan[k].filter(p=>p.id!==s.id);addPlan(n,c,s.id,'t',+d.t);toast(`"${s.title}" will launch ${NIGHTS[n]} ${CELLS[c]}, week of ${tToLabel(+d.t)}`);save();render()},
+ unplan:d=>{dropPlan(+d.n,+d.c,+d.i);if(UI.modal)renderModal();save();render()},
+ moreeps:d=>{const s=S(d.id);if(!s)return;const k=+d.k;const c=k*costEp(s)*0.15;if(!spend(c))return;s.eps+=k;toast(`${k} more episodes of "${s.title}" ordered`);closeM();save();render()},
  invest:d=>{G.me.invest=d.k;toast(`Your money is now in ${INVEST[d.k].n.toLowerCase()}`);save();render()},
  lbuy:d=>{const L=LIFESTYLE.find(x=>x.k===d.k);if(G.me.assets.some(a=>a.k===L.k))return;const price=L.p*costInf();if(G.me.wealth<price){toast('You can\'t afford that yet');return}G.me.wealth-=price;
   G.me.assets.push({k:L.k,paid:price,v:L.app==null?null:price,t:G.t});G.me.rep=clamp(G.me.rep+L.rep,0,100);
@@ -3056,7 +3505,20 @@ const ACT={
   mail('Head of Programming',`New showrunner on "${s.title}"`,`${esc(w.name)} (${esc(w.temper)}) takes over${old?' from '+esc(old.name):''}. Writing talent: ${stars(w.skill)}. Expect the show to move toward that level over the coming episodes.`);
   toast(`${w.name} now runs "${s.title}"`);save();closeM()},
  replhost:d=>{if(UI.modal&&['renewals','report'].includes(UI.modal.t))UI.returnTo=UI.modal.t;openM('host',{id:d.id,h:d.h})},
- addhost:d=>openM('host',{id:d.id,h:null}),
+ addhost:d=>{if(UI.modal&&['talkrev','show'].includes(UI.modal.t))UI.returnTo={...UI.modal};openM('host',{id:d.id,h:null})},
+ talkdrama:d=>{const s=S(d.id);if(!s)return;talkDefaults(s);s.drama=clamp(+d.v,0,100);toast(`"${s.title}": producers told to go for ${dramaLabel(s.drama).toLowerCase()}`);save();UI.modal?renderModal():render()},
+ hostlead:d=>{const s=S(d.id),h=T(d.h);if(!s||!h)return;const old=T(s.hosts[0]);s.hosts=[h.id,...s.hosts.filter(x=>x!==h.id)];h.morale=clamp(h.morale+0.15);h.pay*=1.15;if(old&&old!==h){old.morale=clamp(old.morale-0.12);if(old.ego>0.75&&!old.grudges.includes(h.id))old.grudges.push(h.id)}toast(`${h.name} takes the lead chair on "${s.title}"`);save();UI.modal?renderModal():render()},
+ celebsign:d=>{const t=T(d.t);if(!t||t.net!=='celeb')return;if(G.dp&&!Object.keys(DP).some(k=>DP[k].slot===FMT[d.f].dp))return;
+  if(t.celebTried){toast(`${t.name}'s agent isn't taking your calls this month`);return}
+  if(!chance(celebAccept(t))){t.celebTried=1;press('TV Tattler',`${t.name} turns down ${G.net.name}'s talk-show offer`);toast(`${t.name} said no. Try again when the agents rotate.`);render();return}
+  if(!spend(t.celeb.fee))return;
+  t.net='P';t.deal='holding';t.contract=156;t.showId=null;
+  const last=t.name.split(' ').pop(),first=t.name.split(' ')[0];
+  UI.tdev={fmt:d.f,hosts:[t.id],tabloid:false,test:null,title:d.f==='late'?pick([`Late Night with ${t.name}`,`${first} After Dark`,`The ${last} Show`]):pick([`${first}!`,`The ${t.name} Show`,`Afternoons with ${first}`])};
+  press('Broadcast Ledger',`${t.celeb.label}: ${t.name} signs with ${G.net.name} for a ${d.f==='late'?'late-night':'daytime'} show`);mail('Head of talent',`${t.name} said yes`,`${esc(t.name)} (${esc(t.celeb.label)}) signed for ${fm(t.celeb.fee)}. Add co-hosts if you want a panel, tape a test broadcast to see if they can actually do this, then launch.`);
+  openM('tdev');save()},
+ famorder:d=>{const F=G.famOffers?.list?.[+d.i];if(!F)return;if(!spend(F.fee))return;const s=launchFamily(F);G.famOffers.list.splice(+d.i,1);toast(`"${s.title}" is on the shelf: schedule it`);save();render()},
+ talkrev:()=>openM('talkrev',{y:G.year}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
   if(d.h){const old=T(d.h);if(old){fire(old);if(old.fame>0.45||old.warmth>0.7){s.buzz=clamp(s.buzz-0.06);press('The Coast Wire',`Fans launch campaign to bring back ${old.name} to "${s.title}"`);mail('Viewer mail',`Fans demand ${old.name} back`,'Thousands of letters. The tabloids are calling it a betrayal.')}}}
   t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.hosts.push(t.id);s.war=s.war>G.t?s.war-6:0;closeM();save()},

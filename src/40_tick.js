@@ -326,7 +326,7 @@ function tickCalendar(res){
   press('Broadcast Ledger',`Fall season ${G.year} premieres; ${G.rivals.map(r=>r.ab).join(', ')} unveil new lineups`);
  }
  if(w===8||w===34)G.scatter=clamp(G.scatter+rnd(-0.15,0.15),0.75,1.35);
- if(w===52){boardReview();queueReport({k:'annual',y:G.year})}
+ if(w===52){boardReview();queueReport({k:'annual',y:G.year});queueTalkReview()}
  if(w%13===0)prune();
  if(w===45&&G.year%2===0)decide('breaking',{kind:G.year%4===0?'election':'midterm'});
 }
@@ -387,7 +387,7 @@ function prune(){
  const drop=new Set(free.slice(170).map(t=>t.id));
  if(drop.size)G.talent=G.talent.filter(t=>!drop.has(t.id));
 }
-function newYear(){
+function newYear(){resetTalkYear();
  annualEmp();audAwards();if(typeof G.player.age==='number')G.player.age++;
  for(const t of G.talent){t.age++;if(t.age>72&&chance(0.4)){if(t.net==='P'){mail('Business affairs',`${t.name} retires`,'After a long career, they are hanging it up.');const s=t.showId&&S(t.showId);if(s){s.cast=s.cast.filter(x=>x!==t.id);s.hosts=s.hosts.filter(x=>x!==t.id)}}t.net='gone'}}
  G.talent=G.talent.filter(t=>t.net!=='gone'||t.showId);
@@ -463,6 +463,8 @@ function advanceWeek(){
  tickAffiliates(res);
  tickTalent(res);
  tickShows(res);
+ tickPlan();
+ tickTalk();
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);

@@ -114,6 +114,12 @@ const ACT={
  autofill:()=>{const d=autoFill();toast(d.length?`Scheduled ${d.length} show${d.length>1?'s':''} into open slots. Nothing was bumped.`:'No open slot fits your ready shows. Nothing was moved.');save()},
  unair:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id){G.dp[k]=null;s.status='ready'}toast(`"${s.title}" is back on the shelf`);closeM();save()},
  sv:d=>{UI.sv=d.v;render()},
+ planm:d=>openM('planm',{n:+d.n,c:+d.c}),
+ planset:d=>{const n=+d.n,c=+d.c;const s=S(d.id);if(!s)return;G.plan=G.plan||{};for(const k in (G.plan||{}))G.plan[k]=G.plan[k].filter(p=>p.id!==s.id);G.plan[planKey(n,c)]=[];addPlan(n,c,s.id,'out');const cur=G.sched[n][c]&&S(G.sched[n][c]);
+  if(!cur||cur.aired>=cur.eps&&cur.kind!=='talk'&&cur.kind!=='news'&&cur.kind!=='synd'){tickPlan()}else toast(`"${s.title}" will take over ${NIGHTS[n]} ${CELLS[c]} when "${cur.title}" runs out`);closeM();save();render()},
+ planat:d=>{const n=+d.n,c=+d.c;const s=S(d.id);if(!s)return;for(const k in (G.plan||{}))G.plan[k]=G.plan[k].filter(p=>p.id!==s.id);addPlan(n,c,s.id,'t',+d.t);toast(`"${s.title}" will launch ${NIGHTS[n]} ${CELLS[c]}, week of ${tToLabel(+d.t)}`);save();render()},
+ unplan:d=>{dropPlan(+d.n,+d.c,+d.i);if(UI.modal)renderModal();save();render()},
+ moreeps:d=>{const s=S(d.id);if(!s)return;const k=+d.k;const c=k*costEp(s)*0.15;if(!spend(c))return;s.eps+=k;toast(`${k} more episodes of "${s.title}" ordered`);closeM();save();render()},
  invest:d=>{G.me.invest=d.k;toast(`Your money is now in ${INVEST[d.k].n.toLowerCase()}`);save();render()},
  lbuy:d=>{const L=LIFESTYLE.find(x=>x.k===d.k);if(G.me.assets.some(a=>a.k===L.k))return;const price=L.p*costInf();if(G.me.wealth<price){toast('You can\'t afford that yet');return}G.me.wealth-=price;
   G.me.assets.push({k:L.k,paid:price,v:L.app==null?null:price,t:G.t});G.me.rep=clamp(G.me.rep+L.rep,0,100);
@@ -250,7 +256,20 @@ const ACT={
   mail('Head of Programming',`New showrunner on "${s.title}"`,`${esc(w.name)} (${esc(w.temper)}) takes over${old?' from '+esc(old.name):''}. Writing talent: ${stars(w.skill)}. Expect the show to move toward that level over the coming episodes.`);
   toast(`${w.name} now runs "${s.title}"`);save();closeM()},
  replhost:d=>{if(UI.modal&&['renewals','report'].includes(UI.modal.t))UI.returnTo=UI.modal.t;openM('host',{id:d.id,h:d.h})},
- addhost:d=>openM('host',{id:d.id,h:null}),
+ addhost:d=>{if(UI.modal&&['talkrev','show'].includes(UI.modal.t))UI.returnTo={...UI.modal};openM('host',{id:d.id,h:null})},
+ talkdrama:d=>{const s=S(d.id);if(!s)return;talkDefaults(s);s.drama=clamp(+d.v,0,100);toast(`"${s.title}": producers told to go for ${dramaLabel(s.drama).toLowerCase()}`);save();UI.modal?renderModal():render()},
+ hostlead:d=>{const s=S(d.id),h=T(d.h);if(!s||!h)return;const old=T(s.hosts[0]);s.hosts=[h.id,...s.hosts.filter(x=>x!==h.id)];h.morale=clamp(h.morale+0.15);h.pay*=1.15;if(old&&old!==h){old.morale=clamp(old.morale-0.12);if(old.ego>0.75&&!old.grudges.includes(h.id))old.grudges.push(h.id)}toast(`${h.name} takes the lead chair on "${s.title}"`);save();UI.modal?renderModal():render()},
+ celebsign:d=>{const t=T(d.t);if(!t||t.net!=='celeb')return;if(G.dp&&!Object.keys(DP).some(k=>DP[k].slot===FMT[d.f].dp))return;
+  if(t.celebTried){toast(`${t.name}'s agent isn't taking your calls this month`);return}
+  if(!chance(celebAccept(t))){t.celebTried=1;press('TV Tattler',`${t.name} turns down ${G.net.name}'s talk-show offer`);toast(`${t.name} said no. Try again when the agents rotate.`);render();return}
+  if(!spend(t.celeb.fee))return;
+  t.net='P';t.deal='holding';t.contract=156;t.showId=null;
+  const last=t.name.split(' ').pop(),first=t.name.split(' ')[0];
+  UI.tdev={fmt:d.f,hosts:[t.id],tabloid:false,test:null,title:d.f==='late'?pick([`Late Night with ${t.name}`,`${first} After Dark`,`The ${last} Show`]):pick([`${first}!`,`The ${t.name} Show`,`Afternoons with ${first}`])};
+  press('Broadcast Ledger',`${t.celeb.label}: ${t.name} signs with ${G.net.name} for a ${d.f==='late'?'late-night':'daytime'} show`);mail('Head of talent',`${t.name} said yes`,`${esc(t.name)} (${esc(t.celeb.label)}) signed for ${fm(t.celeb.fee)}. Add co-hosts if you want a panel, tape a test broadcast to see if they can actually do this, then launch.`);
+  openM('tdev');save()},
+ famorder:d=>{const F=G.famOffers?.list?.[+d.i];if(!F)return;if(!spend(F.fee))return;const s=launchFamily(F);G.famOffers.list.splice(+d.i,1);toast(`"${s.title}" is on the shelf: schedule it`);save();render()},
+ talkrev:()=>openM('talkrev',{y:G.year}),
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
   if(d.h){const old=T(d.h);if(old){fire(old);if(old.fame>0.45||old.warmth>0.7){s.buzz=clamp(s.buzz-0.06);press('The Coast Wire',`Fans launch campaign to bring back ${old.name} to "${s.title}"`);mail('Viewer mail',`Fans demand ${old.name} back`,'Thousands of letters. The tabloids are calling it a betrayal.')}}}
   t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.hosts.push(t.id);s.war=s.war>G.t?s.war-6:0;closeM();save()},

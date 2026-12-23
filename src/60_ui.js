@@ -202,9 +202,10 @@ function onAirRows(){
 }
 TABV.sched=()=>{
  const L=G.last;const sw=inSweeps();const v=UI.sv||'grid';
- const tabs=`<div class="row segs" style="gap:4px;margin-bottom:12px">${[['grid','Week grid'],['list','Everything on the air'],['rivals','Rivals & sweeps']].map(([k,n])=>`<button class="sm ${v===k?'pri':''}" data-act="sv" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}<button class="sm" data-act="report">Season report</button></div>`;
+ const tabs=`<div class="row segs" style="gap:4px;margin-bottom:12px">${[['grid','Week grid'],['year','Season planner'],['list','Everything on the air'],['rivals','Rivals & sweeps']].map(([k,n])=>`<button class="sm ${v===k?'pri':''}" data-act="sv" data-v="${k}">${n}</button>`).join('')}<span class="sp"></span><span class="pill" style="border-color:${phaseOf().col};color:${phaseOf().col}" title="${phaseOf().d}">${phaseOf().n}</span>${sw?`<span class="pill r">${sw[2]} sweeps: week ${G.week-sw[0]+1} of 4</span>`:`<span class="pill">Next sweeps: ${(SWEEPS.find(s=>s[0]>G.week)||SWEEPS[0])[2]}</span>`}<button class="sm" data-act="report">Season report</button></div>`;
  if(v==='list')return tabs+schedList(sw);
  if(v==='rivals')return tabs+schedRivals();
+ if(v==='year')return tabs+schedYear();
  let grid=`<div class="hd"></div>${CELLS.map(c=>`<div class="hd">${c}</div>`).join('')}`;
  for(let n=0;n<7;n++){
   grid+=`<div class="nt">${NIGHTS[n]}</div>`;
@@ -213,7 +214,7 @@ TABV.sched=()=>{
    if(id&&c>0&&G.sched[n][c-1]===id)continue;
    let span=1;while(id&&c+span<6&&G.sched[n][c+span]===id)span++;
    const s=id&&S(id);
-   if(s){const o=L?.shows[id];const h=health(s);grid+=`<button class="cell full ${h[0]}" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}" title="${esc(s.title)}: ${h[1]}"><b>${esc(s.title)}</b><span class="tiny">${cellTag(s)}</span>${o?`<br><span class="rt">${f1(o.rating)}</span> <span class="tiny">· ${f1(o.demo)} demo</span>`:''}</button>`}
+   if(s){const o=L?.shows[id];const h=health(s);grid+=`<button class="cell full ${h[0]}" style="grid-column:span ${span};background:${gcol(s.g)}" data-act="pick" data-n="${n}" data-c="${c}" title="${esc(s.title)}: ${h[1]}"><b>${esc(s.title)}</b><span class="tiny">${cellTag(s)}</span>${plansFor(n,c)[0]&&S(plansFor(n,c)[0].id)?`<span class="tiny nextup">Next: ${esc(S(plansFor(n,c)[0].id).title)}</span>`:''}${o?`<br><span class="rt">${f1(o.rating)}</span> <span class="tiny">· ${f1(o.demo)} demo</span>`:''}</button>`}
    else grid+=`<button class="cell" data-act="pick" data-n="${n}" data-c="${c}">Open<br><span class="tiny">+ add</span></button>`;
   }
  }
@@ -543,10 +544,10 @@ function slotEst(s,n,c){
  const occ=slotOcc(s,n,c);
  const h=c>>1;const prevId=c>0?G.sched[n][c-1]:null;const prev=prevId&&prevId!==s.id?S(prevId):null;
  const isNew=s.id==='_proj'?true:s.kind==='synd'?false:s.aired<s.eps;
- let p=showPull({...s,_new:isNew},c);
+ const PH=phaseOf();let p=showPull({...s,_new:isNew},c)*phaseFit(s,PH,isNew&&s.aired<2);
  const prevP=prev?(prev._p||basePull(prev)):28;const same=prev&&GEN[prev.g]?.fam===g?.fam;
  p=p+(prevP-p)*0.32*(same?1:0.55);
- const rv=G.rivals.map(r=>r.grid[n][h].pull);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h];
+ const rv=G.rivals.map(r=>r.grid[n][h].pull*PH.rv);const hut=era('hut')*NIGHT_HUT[n]*HOUR_HUT[h]*PH.hut;
  const rating=compete(p,rv,hut).rating*clr;
  const why=[];
  if(prev&&prevP>45)why.push(`follows your ${prev.last?.rel>0.27?'hit ':''}"${esc(prev.title)}"${same?`, which hands it a ${fam[g.fam]||''} audience`:''}`);
