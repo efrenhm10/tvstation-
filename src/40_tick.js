@@ -77,9 +77,16 @@ function mkPitch(p,w){
  const free=G.talent.filter(t=>t.kind==='actor'&&(t.net==='free'||t.net==='P')&&!t.showId);
  return {id:uid('pi'),title:genTitle(g),log:(LOG[g]?cap(pick(LOG[g])):'A fresh take on '+GEN[g].n.toLowerCase())+'.',script:clamp(script),flaws,broad,
   youth:clamp(GEN[g].youth+rnd(-0.1,0.1)),edge:clamp(GEN[g].edge+(p.tone==='prestige'?18:p.tone==='soapy'?14:-12)+rnd(-8,8),0,100),rep:ri(8,45)+(G.flags.inclusive?15:0),
-  sugg:shuffle(free).slice(0,2).map(t=>t.id),buzz:unproven?0.05:0.15+w.fame*0.15};
+  sugg:shuffle(free).slice(0,2).map(t=>t.id),buzz:unproven?0.05:0.15+w.fame*0.15,...audPitch(p,g)};
 }
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function audPitch(p,g){
+ const k=p.audk&&p.audk!=='gen'?p.audk:null;if(!k)return {auth:0.5};
+ const fam=GEN[g]?.fam==='com'||g==='anim'?'com':'dra';const L=AUD_LOG[k]?.[fam];
+ const o={auth:p.voice==='staff'?rnd(0.18,0.5):rnd(0.62,0.95),rep:ri(70,95),youth:clamp(GEN[g].youth+AUD[k].youth+rnd(-0.08,0.08))};
+ if(L)o.log=cap(pick(L))+'.';
+ return o;
+}
 function rolesFor(p){if(p.g==='reality'||p.g==='game')return ['host'];if(p.g==='variety')return ['host','sup'];return ['lead','co','sup']}
 const ROLE_N={lead:'Lead',co:'Co-lead',sup:'Supporting',host:'Host'};
 function tickDevelopment(){
@@ -130,7 +137,7 @@ function makeTest(p){
 }
 function finishMovie(p){
  const q=projQuality(p);
- const s=mkShow({title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
+ const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
  s.prodPaid=true;s.srcG=p.srcG||p.g;s.proj={g:p.srcG||p.g,tone:p.tone,script:p.script,flaws:p.flaws,notes:p.notes,tier:p.tier,writerId:p.writerId,propQ:p.propQ,fid:p.fid};
  for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null}}
  G.projects=G.projects.filter(x=>x!==p);
@@ -142,7 +149,7 @@ function orderSeries(p,eps){
  let cm=1,buzz=p.buzz,edge=p.edge,youth=p.youth,broad=p.broad,rep=p.rep,fatigue=0;
  for(const f of p.flaws){cm*=f.fx.cost||1;if(f.fx.fatigue)fatigue=0.6}
  if(G.player.style==='visionary')cm*=1.1;
- const s=mkShow({title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
+ const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
  for(const id of cast){const t=T(id);if(!t)continue;t.net='P';t.deal='series';t.showId=s.id;t.contract=t.tier==='U'?312:t.tier==='C'?208:t.tier==='B'?156:ri(52,104)}
  const w=T(p.writerId);if(w){w.net='P';w.deal='series';w.showId=s.id;w.contract=Math.max(w.contract,156)}
  G.projects=G.projects.filter(x=>x!==p);
@@ -359,6 +366,7 @@ function boardReview(){
  if(G.cash<0)d-=8;
  const hrs=G.sched.flat().filter(Boolean).length/2;if(G.year>=1986&&hrs<10){d-=(10-hrs)*1.2;mail('Board chair','We are a network, not a movie channel',`The board expects a real primetime schedule. We program only ${hrs} hours a week.`)}
  G.board=clamp(G.board+d,0,100);
+ annualMe(d);
  G.fy.push({b0,expect,em:G.emmys,pk:G.peabodys,y:G.year,other:era('other'),rev:fy.rev,cost:fy.cost,profit,clr:clearance(),board:G.board,prestige:G.prestige,demo:avg(G.hist.slice(-52).map(h=>h.demo))});
  const chair=G.flags.chair||(G.flags.chair=pick(FIRST)+' '+pick(LAST));
  mail('Board chair '+chair,`Annual review ${G.year}: confidence ${d>=0?'up':'down'} ${Math.abs(Math.round(d))}`,`Revenue ${fm(fy.rev)}, costs ${fm(fy.cost)}, ${profit>=0?'profit':'loss'} of ${fm(Math.abs(profit))} against a plan of ${fm(expect)}. Clearance is ${pct(clearance())}. Board confidence now ${Math.round(G.board)}/100. ${G.board<25?'<b>Several directors are asking whether you are the right person for this job.</b>':G.board>75?'The board is delighted.':''}`,G.board<25);
@@ -380,6 +388,7 @@ function prune(){
  if(drop.size)G.talent=G.talent.filter(t=>!drop.has(t.id));
 }
 function newYear(){
+ annualEmp();audAwards();if(typeof G.player.age==='number')G.player.age++;
  for(const t of G.talent){t.age++;if(t.age>72&&chance(0.4)){if(t.net==='P'){mail('Business affairs',`${t.name} retires`,'After a long career, they are hanging it up.');const s=t.showId&&S(t.showId);if(s){s.cast=s.cast.filter(x=>x!==t.id);s.hosts=s.hosts.filter(x=>x!==t.id)}}t.net='gone'}}
  G.talent=G.talent.filter(t=>t.net!=='gone'||t.showId);
 
@@ -457,7 +466,9 @@ function advanceWeek(){
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
+ tickAud();
  tickBoard(res);
+ tickMe();
  weeklyPress(res);
  if(G.t%4===0&&G.week!==52&&G.opts?.monthly!==false&&G.hist.length>=2)queueReport({k:'monthly',a:G.t-4,b:G.t});
  if(G.strike&&G.strike.until===G.t){mail('Business affairs','The strike is over','Production resumes next week.');G.strike=null}

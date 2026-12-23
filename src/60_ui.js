@@ -78,7 +78,7 @@ function renderTitle(){
 }
 
 // ================= HEADER / LAYOUT =================
-const TABS=[['desk','Exec desk'],['sched','Schedule & sweeps'],['acq','Acquisitions'],['dev',"Writers' room"],['talent','Talent & casting'],['news','News & talk'],['aff','Affiliates & sales'],['inbox','Inbox & press']];
+const TABS=[['desk','Exec desk'],['sched','Schedule & sweeps'],['acq','Acquisitions'],['dev',"Writers' room"],['talent','Talent & casting'],['news','News & talk'],['aff','Affiliates & sales'],['emp','Empire'],['me','You'],['inbox','Inbox & press']];
 function dateLabel(){const d=new Date(G.year,0,1+(G.week-1)*7);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
 function tickerHTML(){
  const it=[];const L=G.last;
@@ -271,6 +271,29 @@ function writerOpts(sel){
  const ws=G.talent.filter(t=>t.kind==='writer'&&(t.net==='free'||(t.net==='P'&&!t.showId))).sort((a,b)=>b.skill*(b.known.skill?1:0.5)-a.skill*(a.known.skill?1:0.5));
  return ws.map(w=>`<option value="${w.id}" ${sel===w.id?'selected':''}>${esc(w.name)}: ${w.tier==='A'?'Star showrunner':w.tier==='U'?'Unproven staff writer':'Working writer'} (${w.temper}) · fee ${fm(mandFee(w))}${w.net==='P'?' · under contract':''}</option>`).join('');
 }
+function writerFit(w,o){
+ // o: {g, tone, tier, aud, s (existing show)}
+ const why=[];let v=(w.known.skill?w.skill:0.5)*1.4;
+ if(w.known.skill&&w.skill>0.72)why.push('Proven, top-tier scripts');else if(!w.known.skill)why.push('Unknown quantity: could be brilliant');
+ const tone=o.tone||o.s?.tone;
+ if(w.temper==='Auteur'&&tone==='prestige'){v+=0.18;why.push('Auteur: made for prestige')}
+ if(w.temper==='Auteur'&&tone==='broad'){v-=0.1;why.push('Auteur may fight broad notes')}
+ if(w.temper==='Crowdpleaser'&&(tone==='broad'||tone==='soapy')){v+=0.15;why.push('Crowdpleaser: commercial instincts')}
+ if(w.temper==='Pragmatist'&&(+o.tier===1||(o.s&&o.s.ss?.profit<0))){v+=0.14;why.push(o.s?'Pragmatist: will cut the losses':'Pragmatist: suits a lean budget')}
+ if(w.temper==='Perfectionist'&&+o.tier===3){v+=0.12;why.push('Perfectionist: will use a lavish budget well')}
+ const fam=GEN[o.g||o.s?.g]?.fam;const past=G.shows.filter(x=>x.writerId===w.id||(x.alumni||[]).some(a=>a.id===w.id&&a.role==='Showrunner'));
+ const hit=past.find(x=>GEN[x.g]?.fam===fam&&(x.peak||0)>0);if(hit){v+=0.12;why.push(`Ran our "${hit.title}"`)}
+ if(o.s&&w.grudges.some(g=>o.s.cast.includes(g))){v-=0.35;why.push('Grudge with the cast')}
+ if(o.s){const cast=o.s.cast.map(T).filter(Boolean);if(cast.some(t=>t.ego>0.8)&&w.ego>0.75){v-=0.1;why.push('Two big egos on one set')}}
+ const fee=mandFee(w);if(G.cash<fee*4){v-=0.2;why.push('Pricey for our cash right now')}
+ if(w.net==='P'){v+=0.08;why.push('Already under contract: cheap')}
+ if(w.tier==='U'&&o.aud&&o.aud!=='gen'){v+=0.05;why.push('Fresh voice')}
+ return {v,why};
+}
+function writerRecs(o,exclude){
+ const ws=G.talent.filter(t=>t.kind==='writer'&&t.id!==exclude&&(t.net==='free'||(t.net==='P'&&!t.showId)));
+ return ws.map(w=>({w,...writerFit(w,o)})).sort((a,b)=>b.v-a.v).slice(0,3);
+}
 function mandFee(w){return w.net==='P'?0.02:(w.tier==='A'?0.45:w.tier==='U'?0.06:0.18)*talentInf()}
 TABV.dev=()=>{
  const M=UI.mand;const gens=[...SCRIPTED,...UNSCRIPTED.filter(genAvail)];
@@ -291,7 +314,13 @@ TABV.dev=()=>{
  <div><label for="m-fmt">Format</label><select id="m-fmt" data-m="fmt"><option value="series" ${M.fmt==='series'?'selected':''}>Series (pilot first)</option>${SCRIPTED.includes(M.g)?`<option value="backdoor" ${M.fmt==='backdoor'?'selected':''}>Backdoor pilot (2-hour TV movie)</option><option value="tvm" ${M.fmt==='tvm'?'selected':''}>Standalone TV movie</option>`:''}</select></div>
  ${M.fmt==='tvm'?`<div><label for="m-tt">TV movie type</label><select id="m-tt" data-m="tvmType">${Object.entries(TVM_TYPES).filter(([k,v])=>!v.from||G.year>=v.from).map(([k,v])=>`<option value="${k}" ${M.tvmType===k?'selected':''}>${v.n} (${stars(lerpK(v.trend,yearF())/1.4)})</option>`).join('')}</select></div>`:''}
  </div>
+ <div class="g3" style="margin-top:4px">
+ <div><label for="m-aud">Whose story is it?</label><select id="m-aud" data-m="aud">${Object.entries(AUD).map(([k,v])=>`<option value="${k}" ${(M.aud||'gen')===k?'selected':''}>${v.n}</option>`).join('')}</select></div>
+ ${M.aud&&M.aud!=='gen'?`<div><label for="m-voice">Writers' room</label><select id="m-voice" data-m="voice"><option value="room" ${M.voice!=='staff'?'selected':''}>Hire writers from that community (+15% fee)</option><option value="staff" ${M.voice==='staff'?'selected':''}>Our usual staff writers</option></select></div>`:''}
+ </div>
+ ${M.aud&&M.aud!=='gen'?`<div class="hint"><b>${AUD[M.aud].n}.</b> ${AUD[M.aud].d}<br><span class="tiny">Right now: core audience about ${pct(audE(M.aud,'size'))} of TV homes · advertisers pay ${pct(audE(M.aud,'ad'))} of the normal rate · ${audE(M.aud,'under')>0.85?'barely served by anyone, so viewers will be fiercely loyal':audE(M.aud,'under')>0.68?'still underserved':'other networks now compete for these viewers'}${AUD[M.aud].heart*Math.max(0,0.75-era('prog'))>0.08?' · <span class="warn">some conservative station owners may refuse episodes</span>':''}${audShare(M.aud)?` · you already air ${audShare(M.aud)} show${audShare(M.aud)>1?'s':''} for this audience, which splits it`:''}. ${M.voice==='staff'?'<span class="warn">Without writers from the community, the show risks feeling inauthentic.</span>':'Writers who know the community make it feel real: more loyalty, critics and awards.'}</span></div>`:''}
  <label for="m-w">Writer</label><select id="m-w" data-m="w">${writerOpts(M.w)}</select>
+ <div class="recs"><span class="tiny dim">Recommended showrunners for this brief:</span>${writerRecs({g:M.g,tone:M.tone,tier:M.tier,aud:M.aud}).map(({w,why},i)=>`<button class="sm ${M.w===w.id?'pri':''}" data-act="mandw" data-id="${w.id}" title="${esc(why.join(' · '))}"><b>${esc(w.name)}</b> <span class="tiny">${w.tier==='A'?'Star':w.tier==='U'?'Unproven':'Working'} · ${esc(w.temper)} · ${fm(mandFee(w))}</span><br><span class="tiny dim">${esc(why.slice(0,2).join(' · '))}</span></button>`).join('')}</div>
  <div class="hint"><b>Where a show like this could air</b> (based on your current schedule and the rivals): ${adviceHTML(mandShow(),{max:2})}</div>
  <p style="margin-top:10px"><button class="pri" data-act="mandate">Issue the mandate</button></p></div>
  <div class="card" style="margin-top:14px"><h3>Development pipeline</h3><div class="lane">${lanes.map(([k,n])=>`<div><h4>${n}</h4>${G.projects.filter(p=>p.stage===k).map(card).join('')||'<span class="tiny dim">Empty</span>'}</div>`).join('')}</div></div>`;
@@ -367,6 +396,51 @@ TABV.aff=()=>{
  <td><div class="row" style="gap:4px">${!full?`<button class="sm" data-act="tour" data-i="${G.markets.indexOf(m)}" ${m.cd>0?'disabled':''}>${m.cd>0?'Toured':'Station tour ('+fm((m.group?0.3:0.15)*ci)+')'}</button><button class="sm" data-act="comp" data-i="${G.markets.indexOf(m)}">Offer comp</button>${!m.group?`<button class="sm ghost" data-act="buy" data-i="${G.markets.indexOf(m)}">Buy station (${fm(price)})</button>`:''}`:''}</div></td></tr>`}).join('')}</tbody></table></div></div>`;
 };
 
+// ================= TAB: YOU =================
+TABV.me=()=>{
+ const me=G.me,P=G.player;const nw=netWorth(),st=myStake(),as=myAssets();const yrs=G.t/52;
+ const cl=me.contractEnd-G.t;const inv=INVEST[me.invest];const yr=inv.r(G.year);
+ const nwH=me.log.map(l=>l.nw).concat([nw]);
+ return `<div class="g2"><div class="card"><h3>${esc(P.name)}</h3><p class="small dim">${esc(me.title)} of ${esc(G.net.name)} · ${typeof P.age==='number'?`age ${P.age} · `:''}${esc(BACKGROUNDS[P.bg]?.n||'')} · ${tenureTxt(G.t)} in the job</p>
+ <div class="kv"><span>Industry reputation</span><span>${bar(me.rep/100,me.rep>60?'var(--good)':me.rep<25?'var(--bad)':'var(--warn)')}<span class="tiny dim">${Math.round(me.rep)}/100 · ${me.rep>60?'rivals are circling with offers':me.rep>45?'people take your calls':'still proving yourself'}</span></span>
+ <span>Board confidence</span><span>${Math.round(G.board)}/100</span>
+ <span>Contract</span><span class="${cl<26?'warn':''}">${cl>0?`${tenureTxt(cl)} left (renewal talks when it runs out)`:'Up for renewal now'}</span>
+ <span>Offers turned down</span><span>${me.offers||0}</span></div>
+ <p class="tiny dim">Reputation rises with good board reviews, Emmys, clearance and prestige, and falls with losses. High reputation brings poaching offers from rivals, which you can take, refuse, or use as leverage.</p></div>
+ <div class="card"><h3>Your pay</h3><div class="kv"><span>Salary</span><span><b>${fm(me.salary)}</b> a year</span><span>Bonus target</span><span>${pct(me.bonusT)} of salary (paid on the board review)</span><span>Last bonus</span><span>${me.lastBonus?fm(me.lastBonus):'—'}</span>
+ <span>Company stock</span><span>${(me.shares*100).toFixed(2)}% of the network</span><span>Network valued at</span><span>${fm(netVal())}</span><span>Your stake</span><span><b>${fm(st)}</b></span></div>
+ <p class="tiny dim">Pay is taxed at about 40%. The board grants you more stock each year its confidence is 50 or above.</p></div></div>
+ <div class="g2" style="margin-top:14px"><div class="card"><h3>Net worth: ${fm(nw)}</h3>
+ <div class="kv"><span>Cash & investments</span><span>${fm(me.wealth)}</span><span>Homes & collections</span><span>${fm(as)}</span><span>Company stock</span><span>${fm(st)}</span><span>All-time high</span><span>${fm(me.peak||nw)}</span></div>
+ ${nwH.length>1?`<div class="small dim" style="margin-top:8px">Net worth by year</div>${spark(nwH,300,50,'var(--good)')}`:''}
+ <h4>How your money is invested</h4><div class="pick" style="grid-template-columns:minmax(0,1fr)">${Object.entries(INVEST).map(([k,v])=>`<button class="opt ${me.invest===k?'sel':''}" data-act="invest" data-k="${k}"><span><b>${v.n}</b>${me.invest===k?' <span class="pill okp">Current</span>':''}<br><span class="tiny dim">${v.d}</span></span></button>`).join('')}</div>
+ <p class="tiny">This year so far your portfolio is ${yr>=0?'<span class="good">up':'<span class="bad">down'} about ${Math.abs(Math.round(yr))}%</span> on an annual basis.</p></div>
+ <div class="card"><h3>Lifestyle & giving</h3><p class="tiny dim">Bought with your own money, not the network's. Homes and art can grow in value; jets and yachts lose it.</p>
+ <div class="pick" style="grid-template-columns:minmax(0,1fr)">${LIFESTYLE.map(L=>{const own=me.assets.find(a=>a.k===L.k);const price=L.p*costInf();
+  return `<div class="opt" style="cursor:default"><span class="sp"><b>${esc(L.n)}</b>${own?' <span class="pill okp">Yours</span>':''}<br><span class="tiny dim">${esc(L.fx)}</span><br><span class="tiny">${own?(own.v!=null?`Worth ${fm(own.v)} (paid ${fm(own.paid)})`:`Endowed ${dateYear(own.t)}`):`Costs ${fm(price)}`}</span></span>${own?(own.v!=null?`<button class="sm" data-act="lsell" data-k="${L.k}">Sell</button>`:''):`<button class="sm ${me.wealth>=price?'pri':''}" data-act="lbuy" data-k="${L.k}" ${me.wealth>=price?'':'disabled'}>Buy</button>`}</div>`}).join('')}</div></div></div>
+ ${me.log.length?`<div class="card" style="margin-top:14px"><h3>Career record</h3><div class="scroll"><table><thead><tr><th>Year</th><th class="n">Salary</th><th class="n">Bonus</th><th class="n">Net worth</th><th class="n">Reputation</th></tr></thead><tbody>${me.log.slice(-15).reverse().map(l=>`<tr><td>${l.y}</td><td class="n">${fm(l.salary)}</td><td class="n">${fm(l.bonus)}</td><td class="n">${fm(l.nw)}</td><td class="n">${Math.round(l.rep)}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+};
+const dateYear=t=>1985+Math.floor((t+9)/52);
+// ================= TAB: EMPIRE =================
+TABV.emp=()=>{
+ const E=G.emp,ci=costInf();const pend=G.decisions.filter(d=>d.key==='rivalDeal');
+ const owned=E.owned.map(a=>({a,e:EMP.find(x=>x.k===a.k)})).filter(x=>x.e);
+ const avail=EMP.filter(e=>!E.owned.some(a=>a.k===e.k));
+ const wk=sum(owned.map(x=>x.a.last||0))+sum(INTL.map(r=>E.intl[r.k]?.last||0))+(E.sister!=null?E.sisLast||0:0);
+ const grp=G.markets.filter(m=>m.group&&m.cl<1);const gPrice=sum(grp.map(m=>m.hh*(1-m.cl)))*11*ci;
+ return `${pend.length?`<div class="card hot">${pend.map(decCard).join('')}</div>`:''}
+ <div class="g2"><div class="card"><h3>Your media company</h3><div class="kv"><span>Network value</span><span><b>${fm(netVal())}</b></span><span>Other businesses</span><span>${fm(empVal())}</span><span>Their profit</span><span class="${wk>=0?'good':'bad'}">${fm(wk)}/wk</span><span>Acquisition debt</span><span class="${E.debt>0?'warn':''}">${fm(E.debt)}${E.debt>0?` (interest ${fm(E.debt*0.0016)}/wk)`:''}</span>${E.sister!=null?`<span>Sister network</span><span>${esc(G.rivals[E.sister].name)}</span>`:''}</div>
+ <p class="tiny dim">Businesses are bought with network cash and their profits land in your weekly results. Cable channels boom through the 90s and 2000s and shrink with cord-cutting. Some feed off your shows: a Spanish-language channel grows with your Latino-focused shows, a comedy channel with your owned sitcoms.</p></div>
+ <div class="card"><h3>Owned businesses (${owned.length})</h3>${owned.length?`<div class="scroll"><table class="stack"><thead><tr><th>Business</th><th class="n">Profit/wk</th><th class="n">Value</th><th></th></tr></thead><tbody>${owned.map(({a,e})=>`<tr><td><b>${esc(e.n)}</b><div class="tiny dim">since ${dateYear(a.t)}</div></td><td class="n ${(a.last||0)>=0?'good':'bad'}">${fm(a.last||empItemWeek(e,a))}</td><td class="n">${fm(empItemVal(e,a))}</td><td><button class="sm ghost" data-act="empsell" data-k="${e.k}">Sell</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small dim">Nothing yet. A cheap cable channel is a good first buy.</p>'}</div></div>
+ <div class="card" style="margin-top:14px"><h3>Buy a business</h3><div class="chips">${avail.map(e=>{const ok=G.year>=e.from&&!(e.needNews&&!G.news);const price=cableBuyPrice(e);
+  return `<div class="chip" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(e.n)}</b><div class="tiny dim">${esc(e.d)}</div><div class="tiny">${ok?`Price ${fm(price)} · earns about ${fm(empItemWeek(e,{}))}/wk now`:e.needNews&&G.year>=e.from?'<span class="warn">Launch a news division first</span>':`Available from ${e.from}`}</div></div>${ok?`<button class="sm ${G.cash>price?'pri':''}" data-act="empbuy" data-k="${e.k}">Buy</button>`:''}</div>`}).join('')}</div></div>
+ <div class="g2" style="margin-top:14px"><div class="card"><h3>Station groups</h3>${G.year<1987?'<p class="small dim">Station groups start selling from 1987.</p>':grp.length?`<p class="small">Buy out the independent station groups in ${grp.length} small-market region${grp.length>1?'s':''} and clear them all at once.</p><p><button class="${G.cash>gPrice?'pri':''}" data-act="groupbuy">Buy station groups (${fm(gPrice)})</button></p>`:'<p class="small dim">Every small-market group already carries you.</p>'}
+ <h3 style="margin-top:14px">Rival networks</h3>${E.sister!=null?`<p class="small">You own <b>${esc(G.rivals[E.sister].name)}</b>. The FCC won't let you own a third network.</p>`:canBuyRival()?G.rivals.map((r,i)=>`<div class="row small" style="margin:6px 0"><span class="sp"><b>${esc(r.name)}</b> <span class="tiny dim">about ${fm(rivalPrice(r))}</span></span><button class="sm" data-act="rivalbuy" data-i="${i}" ${pend.length?'disabled':''}>Explore a deal</button></div>`).join(''):`<p class="small dim">${G.year<1996?'The FCC won\'t consider network mergers until the 1996 Telecom Act era.':'Reach 85% clearance before the banks will finance a merger.'}</p>`}</div>
+ <div class="card"><h3>International</h3><p class="tiny dim">A sales office licenses your owned shows abroad (series with 13+ episodes). A channel is a bigger bet that grows with satellite and pay TV, then fades with streaming.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Region</th><th>Status</th><th class="n">Net/wk</th><th></th></tr></thead><tbody>${INTL.map(r=>{const st=E.intl[r.k]||{};const okO=G.year>=r.from,okC=G.year>=r.chan.from;
+  return `<tr><td><b>${esc(r.n)}</b><div class="tiny dim">${esc(r.d)}</div></td><td class="small">${st.chan?'Channel + sales':st.office?'Sales office':okO?'Not there yet':`From ${r.from}`}</td><td class="n ${(st.last||0)>=0?'good':'bad'}">${st.office||st.chan?fm(st.last||0):'—'}</td><td><div class="row" style="gap:4px">${okO&&!st.office?`<button class="sm" data-act="intloff" data-k="${r.k}">Sales office (${fm(r.office*ci)})</button>`:''}${st.office&&!st.chan?(okC?`<button class="sm" data-act="intlchan" data-k="${r.k}">Launch channel (${fm(r.chan.price*ci)})</button>`:`<span class="tiny dim">Channel from ${r.chan.from}</span>`):''}${st.chan?`<button class="sm ghost" data-act="intlsell" data-k="${r.k}">Sell channel</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div></div></div>`;
+};
+
 // ================= TAB: INBOX =================
 TABV.inbox=()=>`<div class="g2"><div class="card ${G.decisions.length?'hot':''}"><h3>Needs your sign-off</h3>${G.decisions.length?G.decisions.map(decCard).join(''):'<p class="dim">All clear.</p>'}
  <h3 style="margin-top:16px">Memos</h3>${G.mail.slice(0,40).map(m=>`<div class="mail ${m.urgent?'u':''}"><b>${esc(m.title)}</b> <span class="tiny dim">${esc(m.from)} · week ${m.w}, ${m.y}</span><p class="small">${m.body}</p></div>`).join('')}</div>
@@ -375,6 +449,8 @@ TABV.inbox=()=>`<div class="g2"><div class="card ${G.decisions.length?'hot':''}"
 // ================= GUIDANCE =================
 const TIPS={
  desk:'This is your home base. Work down the <b>What to do next</b> list, then press <b>Next week</b>. Ratings and money update every week.',
+ emp:'Grow beyond one network: buy cable channels, a studio, station groups, even a rival network, and open offices and channels abroad. Everything here is paid for with network cash, and the profits show up in your weekly results.',
+ me:'This is you: your pay, bonus, company stock and net worth. Pick how your money is invested, buy a house or start a foundation. Keep your reputation high and rivals will try to hire you away.',
  sched:'Start with "Needs a slot": every finished show waits there with its best open slot. "Put it there" and "Fill open slots for me" only use empty slots, so nothing gets bumped. Click a grid slot to see what airs there or swap. The coloured edge on each show tells you how it\'s doing.',
  acq:'Buy rights to books, plays and formats. A <b>blind auction</b> is one secret bid; an <b>open auction</b> is live rounds. Cheaper: send an exec to the slush pile for unknown material. When you own something, press <b>Develop</b>.',
  dev:'Order a brand-new show: choose genre, premise, tone, budget and a writer, then <b>Issue the mandate</b>. Pitches come back in a few weeks. Pick one, cast it, shoot the pilot, read the test, then order it to series. It lands on your shelf, ready to schedule.',

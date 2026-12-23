@@ -37,6 +37,7 @@ function basePull(s){
  let core=(s.kind==='synd'||s.kind==='movie')?(0.55*s.q+0.45*s.broad)*0.82:0.3*s.q+0.28*s.broad+0.22*castScore(s.cast)+0.2*s.buzz;
  let p=100*core*tr;
  p*=1+(s.rep/100)*(era('prog')-0.35)*0.3;
+ p*=1+audBoost(s);
  p*=1+(s.edge/100)*(era('prog')-0.45)*0.25;
  if(G.year<1995&&s.edge>38&&s.kind!=='synd')p*=1+0.12*(1995-G.year)/10; // the upstart counter-programming edge
  if(s.season>4)p*=1-0.045*(s.season-4)*(1+s.fatigue);
@@ -70,6 +71,7 @@ function adMult(s){
  const ups=clamp(g.ups+(s.tone==='prestige'?0.12:0)+s.q*0.1-(s.tabloid?0.15:0)-(s.kind==='news'&&G.news?G.news.mandate/400:0));
  let m=(0.8+0.6*(ups-0.4));
  m*=1-Math.max(0,s.edge/100-era('prog')*0.85)*0.7; // brand safety
+ m*=audAd(s);
  if(s.kind==='talk'||s.kind==='news'||s.g==='reality'||s.tvmType==='musical')m*=1+era('live')*0.5; // live / un-skippable premium
  return {m,ups};
 }
@@ -85,7 +87,7 @@ function costEp(s){
  if(s.kind==='talk'||s.kind==='news')return FMT[s.fmt].cost*ci+sum(s.hosts.map(T).filter(Boolean).map(t=>t.pay));
  if(s.kind==='movie'||s.kind==='synd')return s.costBase*ci;
  const castPay=sum(s.cast.map(T).filter(Boolean).map(t=>t.pay))+(s.writerId&&T(s.writerId)?T(s.writerId).pay:0);
- return s.costBase*TIERS[s.tier].m*s.costMult*ci+castPay;
+ return s.costBase*TIERS[s.tier].m*s.costMult*ci*(s.owned&&G.emp?.owned.some(a=>a.k==='studio')?0.9:1)+castPay;
 }
 function dpPull(s){return s.kind==='talk'||s.kind==='news'?talkPull(s):basePull(s)}
 const affBase=clr=>clr**2.5*3+0.03; // network compensation & distribution grow with reach
@@ -187,14 +189,15 @@ function simulateWeek(){
  const promo=0.06*res.cells/2*ci;
  let streamRev=0,streamCost=0;
  if(G.stream){streamRev=G.stream.subs*0.0021*adInf();streamCost=G.stream.cost*ci}
- const rev=revPrime+revDay+streamRev;
- const cost=costProg+costDay+overhead+holding+staff+news+affComp+promo+streamCost;
+ const E=empWeek();
+ const rev=revPrime+revDay+streamRev+E.rev;
+ const cost=costProg+costDay+overhead+holding+staff+news+affComp+promo+streamCost+E.cost;
  G.cash+=rev-cost;
  G.yearFin.rev+=rev;G.yearFin.cost+=cost;
  const avgRating=res.cells?res.ratingSum/res.cells:0;
  res.avgShare=res.cells?res.shareSum/res.cells:0;
  res.bc=1-era('other');res.avgRel=res.avgShare/res.bc;
- res.fin={rev,cost,revUp,revSc,revDay,streamRev,costProg,costDay,overhead,holding,staff,news,affComp,promo,streamCost,mgUsed,D,avgRating,clr};
+ res.fin={empRev:E.rev,empCost:E.cost,rev,cost,revUp,revSc,revDay,streamRev,costProg,costDay,overhead,holding,staff,news,affComp,promo,streamCost,mgUsed,D,avgRating,clr};
  G.hist.push({t:G.t,y:G.year,w:G.week,rev,cost,demo:D,rating:avgRating,clr,cash:G.cash,b:G.board});
  if(G.hist.length>260)G.hist.shift();
  // record per show

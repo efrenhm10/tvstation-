@@ -72,6 +72,7 @@ function newGame(cfg){
   year0:{rev:0,cost:0},yearFin:{rev:0,cost:0},fy:[],emmys:0,peabodys:0,strike:null,stream:null,sweepsLog:[],over:null,scatter:1,rep:0,cultural:0,heart:50,
   seen:{}};
  G.cash=cfg.seed+(cfg.player.bg==='finance'?30:0)+diff().cash;G.seed=G.cash;
+ initMe();initEmp();
  G.markets=MARKETS.map(([n,hh,cons,start,group])=>({n,hh,cons,group:!!group,cl:start?1:(group?0.1:0),interest:start?0:rnd(8,32),trust:start?60:40,cd:0,comp:0,oo:false}));
  G.rivals=RIVALS.map(mkRival);
  // talent pool
@@ -110,7 +111,7 @@ function newGame(cfg){
 function mkShow(o){
  const s={id:uid('sh'),title:o.title,g:o.g,kind:o.kind||'scripted',tone:o.tone||'broad',q:o.q??0.5,broad:o.broad??0.5,youth:o.youth??GEN[o.g].youth,edge:o.edge??GEN[o.g].edge,rep:o.rep??20,buzz:o.buzz??0.2,
   cast:o.cast||[],hosts:o.hosts||[],writerId:o.writerId||null,author:o.author||null,tier:o.tier||2,eps:o.eps??13,aired:0,totalEps:o.totalEps||0,season:1,costBase:o.costBase??GEN[o.g].cost,costMult:o.costMult||1,
-  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
+  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,aud:o.aud||'gen',auth:o.auth??0.5,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
  G.shows.push(s);return s;
 }
 

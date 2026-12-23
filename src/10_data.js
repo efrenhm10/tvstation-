@@ -219,6 +219,8 @@ const NOTES=[
  {id:'rep',t:'Broaden the cast\'s representation',fx:{rep:25,q:0.01},m:0},
  {id:'star',t:'Write in a part for a bankable star',fx:{buzz:0.1,cost:1.12},m:-0.06},
  {id:'edgy',t:'Push it edgier to cut through the clutter',fx:{edge:20,q:0.03,youth:0.08,broad:-0.06},m:0.06},
+ {id:'cross',t:'Broaden it for a crossover audience',fx:{broad:0.08,auth:-0.25},m:-0.12,aud:1},
+ {id:'consult',t:'Bring in community consultants',fx:{auth:0.15,q:0.01},m:0,aud:1},
 ];
 const BACKGROUNDS={
  news:{n:'Former news producer',d:'Credibility starts higher and the news division costs 25% less.'},

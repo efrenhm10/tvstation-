@@ -6,7 +6,7 @@ const sn=id=>esc(S(id)?.title||'the show');
 const TVM_GENRE={drama:'med',truecrime:'cop',adapt:'soap',holiday:'famcom',reunion:'famcom',musical:'variety'};
 function tvmGenre(s){const g=s.srcG||s.proj?.g;return g&&GEN[g]&&g!=='tvm'&&g!=='movie'?g:TVM_GENRE[s.tvmType]||'soap'}
 function tvmToSeries(s,eps){if(s.spun)return 'Already a series.';s.spun=true;G.decisions=G.decisions.filter(d=>!(['spinoff','backdoor'].includes(d.key)&&d.ctx?.s===s.id));const g=tvmGenre(s);const R=s.tvmRes||s.last||{};const lift=(R.rel??0)>0.27?0.15:(R.rel??0)>0.2?0.1:0.04;
- const ns=mkShow({title:s.title,g,kind:UNSCRIPTED.includes(g)?'unscripted':'scripted',tone:s.tone,q:s.q,broad:s.broad,youth:s.youth,edge:s.edge,rep:s.rep,buzz:clamp(s.buzz+lift),cast:[...s.cast],writerId:s.writerId,author:s.author,tier:s.tier||2,eps,costBase:GEN[g].cost});
+ const ns=mkShow({aud:s.aud,auth:s.auth,title:s.title,g,kind:UNSCRIPTED.includes(g)?'unscripted':'scripted',tone:s.tone,q:s.q,broad:s.broad,youth:s.youth,edge:s.edge,rep:s.rep,buzz:clamp(s.buzz+lift),cast:[...s.cast],writerId:s.writerId,author:s.author,tier:s.tier||2,eps,costBase:GEN[g].cost});
  const lost=[];for(const id of [...ns.cast]){const t=T(id);if(t&&(t.net==='free'||t.net==='P')&&!t.showId){t.net='P';t.deal='series';t.showId=ns.id;t.contract=156;if(t.pay<askPay(t)*0.8)t.pay=askPay(t)*0.8}else{ns.cast=ns.cast.filter(x=>x!==id);if(t)lost.push(t.name)}}
  const w=T(ns.writerId);if(w&&w.showId&&w.showId!==ns.id)ns.writerId=null;else if(w){w.net='P';w.deal='series';w.showId=ns.id;w.contract=104}
  press('Broadcast Ledger',`${G.net.name} turns its ${s.mini?'miniseries':'TV movie'} "${s.title}" into a weekly series`);

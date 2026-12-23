@@ -1,5 +1,5 @@
 // ================= ACTIONS =================
-function migrate(){if(!G)return;G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
+function migrate(){if(!G)return;if(!G.me)initMe();if(!G.emp)initEmp();G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
  const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
  for(const s of G.shows){if(s.status!=='ready'||!(s.kind==='talk'||s.kind==='news')||!FMT[s.fmt]?.dp||!s.hosts?.length)continue;const k=Object.keys(DP).find(k=>DP[k].slot===FMT[s.fmt].dp&&!G.dp[k]);if(k){G.dp[k]=s.id;s.status='air';mail('Head of Programming',`"${s.title}" is back on the air`,`We added new weekday slots, so "${s.title}" now airs at ${DP[k].time} again.`)}}}
 function save(){try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
@@ -35,7 +35,7 @@ function offerAccept(t,p){
  if(p.declined?.[t.id])return 'Already passed on this project.';
  if(t.net==='P'||t.net==='scout')return true;
  if(t.tier==='U'||t.tier==='C')return true;
- let c=0.35+G.prestige/150+(G.player.bg==='agent'?0.15:0)+(p.fmt!=='series'?0.35:0)+(G.year>=2010?0.15:0);
+ let c=0.35+(hasPerk('la')?0.04:0)+G.prestige/150+(G.player.bg==='agent'?0.15:0)+(p.fmt!=='series'?0.35:0)+(G.year>=2010?0.15:0);
  if(t.style==='Movie star'&&p.fmt==='series'&&G.year<2005)c-=0.45;
  if(typeof t.net==='number')c=0.55+(p.fmt!=='series'?0.2:0);
  if(chance(c))return true;
@@ -52,11 +52,20 @@ const ACT={
  help:()=>openM('help'),
  tprof:d=>openM('tprof',{id:d.id}),
  report:()=>openM('report'),
+ recastm:d=>{if(UI.modal&&UI.modal.t==='show')UI.returnTo={...UI.modal};openM('addcast',{id:d.id,rc:d.t})},
  addcastm:d=>{if(UI.modal&&UI.modal.t==='show')UI.returnTo={...UI.modal};openM('addcast',{id:d.id})},
  addcast:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series',declined:s.addDeclined||(s.addDeclined={})});if(r==='declined'){toast(`${t.name}'s agent passes`);renderModal();return}if(r!==true){toast(r);return}
   if(typeof t.net==='number'){const fee=t.pay*8;if(!spend(fee))return;press('Broadcast Ledger',`${G.net.name} poaches ${t.name} from ${G.rivals[t.net].ab}`);t.pay*=1.4}
   if(t.net!=='P'&&t.net!=='scout'&&!t.pay)t.pay=askPay(t);if(t.net==='scout')t.pay=t.pay||askPay(t);
-  t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.cast.push(t.id);t.onShowId=s.id;t.onShowT=G.t;
+  t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;t.onShowId=s.id;t.onShowT=G.t;
+  const old=d.rc&&T(d.rc);const idx=old?s.cast.indexOf(old.id):-1;
+  if(old&&idx>=0){const fx=recastFx(idx);const sev=old.pay*Math.min(old.contract||0,22)*0.5;G.cash-=sev;fire(old,'recast');
+   s.cast.splice(Math.min(idx,s.cast.length),0,t.id);const up=clamp((t.skill-old.skill)*0.6+(t.fame-old.fame)*0.4,-0.5,0.5);
+   s.buzz=clamp(s.buzz-fx.buzz+Math.max(0,up)*fx.buzz*1.5);s.q=clamp(s.q-fx.q+Math.max(0,t.skill-old.skill)*0.04);
+   for(const c of s.cast.map(T).filter(Boolean))if(c!==t)c.morale=clamp(c.morale-0.03);
+   if(old.fame>0.6){press('The Coast Wire',`${old.name} blasts ${G.net.name} after being recast on "${s.title}"`)}
+   press('Broadcast Ledger',`"${s.title}" recasts: ${t.name} replaces ${old.name}`);toast(`${t.name} now plays ${old.name}'s role`);save();closeM();return}
+  s.cast.push(t.id);
   s.buzz=clamp(s.buzz+t.fame*0.04);press('Broadcast Ledger',`${t.name} joins the cast of "${s.title}"`);toast(`${t.name} joins "${s.title}"`);save();closeM()},
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
@@ -90,6 +99,19 @@ const ACT={
  autofill:()=>{const d=autoFill();toast(d.length?`Scheduled ${d.length} show${d.length>1?'s':''} into open slots. Nothing was bumped.`:'No open slot fits your ready shows. Nothing was moved.');save()},
  unair:d=>{const s=S(d.id);unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id){G.dp[k]=null;s.status='ready'}toast(`"${s.title}" is back on the shelf`);closeM();save()},
  sv:d=>{UI.sv=d.v;render()},
+ invest:d=>{G.me.invest=d.k;toast(`Your money is now in ${INVEST[d.k].n.toLowerCase()}`);save();render()},
+ lbuy:d=>{const L=LIFESTYLE.find(x=>x.k===d.k);if(G.me.assets.some(a=>a.k===L.k))return;const price=L.p*costInf();if(G.me.wealth<price){toast('You can\'t afford that yet');return}G.me.wealth-=price;
+  G.me.assets.push({k:L.k,paid:price,v:L.app==null?null:price,t:G.t});G.me.rep=clamp(G.me.rep+L.rep,0,100);
+  if(L.k==='ny')G.adConf=clamp(G.adConf+3,0,100);if(L.k==='found'){G.prestige+=3}
+  if(L.k==='yacht')press('The Coast Wire',`${G.player.name} spotted on a new yacht off Cabo`);toast(`Bought: ${L.n}`);save();render()},
+ lsell:d=>{const i=G.me.assets.findIndex(a=>a.k===d.k);if(i<0)return;const a=G.me.assets[i];G.me.wealth+=a.v*0.94;G.me.assets.splice(i,1);toast(`Sold for ${fm(a.v*0.94)} after fees`);save();render()},
+ empbuy:d=>{const e=EMP.find(x=>x.k===d.k);if(!e||G.emp.owned.some(a=>a.k===e.k)||G.year<e.from||(e.needNews&&!G.news))return;const price=cableBuyPrice(e);if(!spend(price))return;G.emp.owned.push({k:e.k,t:G.t,perf:rnd(0.85,1.15)});G.me.rep=clamp(G.me.rep+2,0,100);press('Broadcast Ledger',`${G.net.name} buys ${e.n.replace(/ \(.*\)/,'')}`);toast(`Bought ${e.n}`);save();render()},
+ empsell:d=>{const i=G.emp.owned.findIndex(a=>a.k===d.k);if(i<0)return;const a=G.emp.owned[i],e=EMP.find(x=>x.k===a.k);const v=empItemVal(e,a);G.cash+=v;G.emp.owned.splice(i,1);press('Broadcast Ledger',`${G.net.name} sells ${e.n.replace(/ \(.*\)/,'')} for ${fm(v)}`);toast(`Sold for ${fm(v)}`);save();render()},
+ groupbuy:()=>{const grp=G.markets.filter(m=>m.group&&m.cl<1);const price=sum(grp.map(m=>m.hh*(1-m.cl)))*11*costInf();if(!spend(price))return;for(const m of grp){m.cl=1;m.trust=Math.max(m.trust,60)}press('Broadcast Ledger',`${G.net.name} buys out small-market station groups; clearance jumps to ${pct(clearance())}`);toast(`Clearance now ${pct(clearance())}`);save();render()},
+ rivalbuy:d=>{decide('rivalDeal',{r:+d.i});render()},
+ intloff:d=>{const r=INTL.find(x=>x.k===d.k);if(G.emp.intl[r.k]?.office||G.year<r.from)return;if(!spend(r.office*costInf()))return;G.emp.intl[r.k]={office:1,t:G.t};press('Broadcast Ledger',`${G.net.name} opens an international sales office: ${r.n}`);save();render()},
+ intlchan:d=>{const r=INTL.find(x=>x.k===d.k);if(!G.emp.intl[r.k]?.office||G.emp.intl[r.k].chan||G.year<r.chan.from)return;if(!spend(r.chan.price*costInf()))return;Object.assign(G.emp.intl[r.k],{chan:1,perf:rnd(0.85,1.15)});G.me.rep=clamp(G.me.rep+3,0,100);press('Broadcast Ledger',`${G.net.name} launches a channel in ${r.n}`);save();render()},
+ intlsell:d=>{const r=INTL.find(x=>x.k===d.k);const v=r.chan.price*costInf()*1.1;G.cash+=v;G.emp.intl[r.k].chan=0;toast(`Sold the channel for ${fm(v)}`);save();render()},
  clear:d=>{unschedule(G.sched[+d.n][+d.c]);closeM();save()},
  placedp:d=>{const s=S(d.id);if(G.dp[d.k]&&G.dp[d.k]!==d.id&&!d.force){openM('conflictdp',{id:d.id,k:d.k});return}unschedule(d.id);for(const k in G.dp)if(G.dp[k]===d.id)G.dp[k]=null;const old=G.dp[d.k];G.dp[d.k]=d.id;s.status='air';if(old&&old!==d.id&&S(old)){S(old).status='ready';toast(`"${S(old).title}" is off the air now. Give it another slot from News & talk`)}else toast(`"${s.title}" airs at ${DP[d.k].time}`);closeM();save()},
  swapdp:d=>{const s=S(d.id);const from=Object.keys(G.dp).find(k=>G.dp[k]===d.id);const o=S(G.dp[d.k]);if(!from||!o)return;G.dp[from]=o.id;G.dp[d.k]=s.id;toast(`Swapped: "${s.title}" → ${DP[d.k].time}, "${o.title}" → ${DP[from].time}`);closeM();save()},
@@ -122,18 +144,20 @@ const ACT={
  hireexec:()=>{if(!spend(0.3*costInf()))return;G.execs.push({id:uid('e'),name:pick(FIRST)+' '+pick(LAST),eye:rnd(0.3,0.85)+(G.player.bg==='theater'?0.15:0),task:null,until:0});save();render()},
  mandate:()=>{
   const M=UI.mand;const w=T($('m-w').value);if(!w){toast('Pick a writer');return}
-  if(!spend(mandFee(w)))return;
+  const aud=M.aud&&M.aud!=='gen'?M.aud:'gen';const voice=aud!=='gen'?(M.voice||'room'):null;
+  if(!spend(mandFee(w)*(voice==='room'?1.15:1)))return;
   const wk=w.tier==='A'?ri(3,4):w.tier==='U'?ri(4,6):ri(3,5);
   const hook=(HOOKS[M.g]||['Original concept'])[+M.hook]||'Original concept';
   const tvm=M.fmt!=='series';
-  G.projects.push({id:uid('pj'),title:'',g:M.g,tone:M.tone,hook,src:'mandate',fmt:M.fmt,stage:'writing',until:G.t+wk,writerId:w.id,tier:+M.tier,fid:0.5,notes:[],flaws:[],cast:{},pot:w.tier==='U'?rnd(0.8,1.3):rnd(0.95,1.08),tvmType:M.fmt==='tvm'?M.tvmType:M.fmt==='backdoor'?'drama':null,srcG:tvm?'tvm':null});
+  G.projects.push({id:uid('pj'),title:'',g:M.g,tone:M.tone,hook,src:'mandate',fmt:M.fmt,stage:'writing',until:G.t+wk,writerId:w.id,tier:+M.tier,fid:0.5,notes:[],flaws:[],cast:{},pot:w.tier==='U'?rnd(0.8,1.3):rnd(0.95,1.08),tvmType:M.fmt==='tvm'?M.tvmType:M.fmt==='backdoor'?'drama':null,srcG:tvm?'tvm':null,audk:aud,voice});
   toast(`${w.name} is breaking story. Pitches in ${wk} weeks.`);save();render()},
  pitches:d=>openM('pitches',{id:d.id,sel:0}),
+ mandw:d=>{UI.mand.w=d.id;render()},
  pitchsel:d=>{UI.modal.sel=+d.i;renderModal()},
  pitchgo:d=>{
   const p=PJ(d.id);const pi=p.pitches[UI.modal.sel||0];const w=T(p.writerId);
-  Object.assign(p,{title:p.fmt==='tvm'?genTitle('tvm'):pi.title,log:pi.log,script:pi.script,flaws:pi.flaws,broad:pi.broad,youth:pi.youth,edge:pi.edge,rep:pi.rep,buzz:pi.buzz});
-  for(const n of NOTES){if($('note-'+n.id)?.checked){p.notes.push(n.id);for(const k of ['broad','youth','buzz'])if(n.fx[k])p[k]=clamp(p[k]+n.fx[k]);if(n.fx.edge)p.edge=clamp(p.edge+n.fx.edge,0,100);if(n.fx.rep)p.rep=clamp(p.rep+n.fx.rep,0,100);if(w)w.morale=clamp(w.morale+n.m)}}
+  Object.assign(p,{title:p.fmt==='tvm'?genTitle('tvm'):pi.title,log:pi.log,script:pi.script,flaws:pi.flaws,broad:pi.broad,youth:pi.youth,edge:pi.edge,rep:pi.rep,buzz:pi.buzz,auth:pi.auth});
+  for(const n of NOTES){if($('note-'+n.id)?.checked){p.notes.push(n.id);for(const k of ['broad','youth','buzz'])if(n.fx[k])p[k]=clamp(p[k]+n.fx[k]);if(n.fx.edge)p.edge=clamp(p.edge+n.fx.edge,0,100);if(n.fx.rep)p.rep=clamp(p.rep+n.fx.rep,0,100);if(n.fx.auth)p.auth=clamp((p.auth??0.5)+n.fx.auth);if(w)w.morale=clamp(w.morale+n.m)}}
   if(p.notes.length>2&&w)toast(w.name+' is furious about the notes');
   p.stage='casting';p.pitches=null;closeM();save()},
  cast:d=>openM('cast',{id:d.id}),
@@ -208,7 +232,7 @@ const ACT={
  hostpick:d=>{const s=S(d.id),t=T(d.t);const r=offerAccept(t,{fmt:'series'});if(r==='declined'){toast(t.name+' passes');return}if(r!==true){toast(r);return}
   if(d.h){const old=T(d.h);if(old){fire(old);if(old.fame>0.45||old.warmth>0.7){s.buzz=clamp(s.buzz-0.06);press('The Coast Wire',`Fans launch campaign to bring back ${old.name} to "${s.title}"`);mail('Viewer mail',`Fans demand ${old.name} back`,'Thousands of letters. The tabloids are calling it a betrayal.')}}}
   t.net='P';t.deal='series';t.showId=s.id;t.contract=156;t.known.skill=true;s.hosts.push(t.id);s.war=s.war>G.t?s.war-6:0;closeM();save()},
- tour:d=>{const m=G.markets[+d.i];if(!spend((m.group?0.3:0.15)*costInf()))return;m.interest=clamp(m.interest+rnd(10,20)*(G.player.style==='diplomat'?1.3:1),0,100);m.cd=8;toast(`Station owners in ${m.n} enjoyed the steak dinner`);save();render()},
+ tour:d=>{const m=G.markets[+d.i];if(!spend((m.group?0.3:0.15)*costInf()*(hasPerk('jet')?0.7:1)))return;m.interest=clamp(m.interest+rnd(10,20)*(G.player.style==='diplomat'?1.3:1)*(hasPerk('jet')?1.15:1),0,100);m.cd=8;toast(`Station owners in ${m.n} enjoyed the steak dinner`);save();render()},
  comp:d=>{const m=G.markets[+d.i];m.comp+=0.03*costInf()*(m.group?2:1);m.interest=clamp(m.interest+22,0,100);toast(`Compensation offered in ${m.n}: +${fm(0.03*costInf()*(m.group?2:1))}/wk`);save();render()},
  buy:d=>{const m=G.markets[+d.i];const price=m.hh*14*costInf();if(!spend(price))return;m.cl=1;m.oo=true;m.trust=100;press('Broadcast Ledger',`${G.net.name} buys a station in ${m.n}`);save();render()},
  renew:()=>{
