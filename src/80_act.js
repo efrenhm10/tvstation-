@@ -70,6 +70,9 @@ const ACT={
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
  writeoff:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
+ rework:d=>{if(UI.modal&&UI.modal.t!=='rework')UI.returnTo={...UI.modal};openM('rework',{id:d.id})},
+ rwgo:d=>{const s=S(d.id);const keys=Object.keys(RW).filter(k=>rwAvail(s,k)&&!rwUsed(s,k)&&$('rw-'+k)?.checked);if(!keys.length){toast('Pick at least one fix');return}
+  const r=startRework(s,keys,$('rw-tonesel')?.value);if(!r)return;toast(`Rework started: ${fm(r.cost)}. New episodes in ${r.weeks} week${r.weeks>1?'s':''}.`);save();closeM()},
  firem:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
  firego:d=>{const t=T(d.id);if(!t)return;const F=fireInfo(t);const s=F.s;let msg;
   if(d.how==='cause'){if(chance(0.25)){const suit=F.buy*1.5+0.1*costInf();G.cash-=suit;msg=`${t.name}'s lawyers sued; we settled for ${fm(suit)}.`;press('The Coast Wire',`${t.name} sues ${G.net.name} over firing`)}else{G.prestige+=1;msg=`${t.name} is out. The network looks decisive.`}}

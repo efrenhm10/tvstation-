@@ -466,6 +466,7 @@ function advanceWeek(){
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
+ tickRework();
  tickAud();
  tickBoard(res);
  tickMe();

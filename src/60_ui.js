@@ -178,7 +178,7 @@ function health(s){const o=s.last;if(!o||o.rel==null)return ['hn','new'];return 
 function cellTag(s){
  if(s.kind==='synd')return 'Reruns';if(s.kind==='movie')return 'Movie';
  if(s.kind==='tvm')return s.aired>=s.eps?'Repeat':'Premieres';
- const left=s.eps-s.aired;if(!s.last)return 'Premieres';if(left<=0)return '<span class="ctag warn">Repeats</span>';if(left<=2)return `<span class="ctag warn">${left} new left</span>`;if(s.hold)return '<span class="ctag">On hold</span>';return `${s.aired}/${s.eps}`;
+ if(s.shop)return '<span class="ctag">Reworking</span>';const left=s.eps-s.aired;if(!s.last)return 'Premieres';if(left<=0)return '<span class="ctag warn">Repeats</span>';if(left<=2)return `<span class="ctag warn">${left} new left</span>`;if(s.hold)return '<span class="ctag">On hold</span>';return `${s.aired}/${s.eps}`;
 }
 function needsSlot(){return G.shows.filter(s=>s.status==='ready'&&((eligibleGrid(0).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps))||s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')))}
 function schedCheck(){
@@ -236,6 +236,7 @@ function schedList(sw){
   ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm" data-act="hold" data-id="${s.id}" title="Air repeats and save new episodes for later">${s.hold?'Resume new eps':'Hold new eps'}</button>`:''}
   ${canStunt?`<button class="sm pri" data-act="stunt" data-id="${s.id}" title="Big guest star, wedding or cliffhanger for next week">Sweeps stunt (${fm(0.4*costInf())})</button>`:''}
   ${canSynd?`<button class="sm" data-act="syndsell" data-id="${s.id}">Sell to syndication</button>`:''}
+  ${s.kind==='scripted'||s.kind==='unscripted'||isTalkS(s)?`<button class="sm" data-act="rework" data-id="${s.id}">${s.shop?'Reworking':'Rework'}</button>`:''}
   <button class="sm ghost" data-act="unair" data-id="${s.id}" title="Back to the shelf, not cancelled">Take off air</button>
   ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel</button>`:''}</div></td></tr>`};
  return `<div class="card"><h3>Everything on the air (${rows.length})</h3><p class="tiny dim">In schedule order: primetime Sunday to Saturday, then weekday slots. "Take off air" puts a show back on the shelf; "Cancel" ends it for good.</p>
@@ -613,6 +614,7 @@ function teamRec(s){
   else if(w.morale<0.35||(w.known.skill&&w.skill<0.5&&(['cancel','short'].includes(rec)||(st.trend??0)<-0.1))||(st.trend??0)<-0.2)cast.push([`Showrunner ${esc(w.name)} ${w.morale<0.35?`is burned out (morale ${pct(w.morale)})`:w.known.skill&&w.skill<0.5?'is not a strong writer':'has lost the thread'}. A new showrunner could turn it around.`,`<button class="sm" data-act="srun" data-id="${s.id}">Replace showrunner</button>`]);}
  for(const t of ppl){const w=onShowW(t);if(w!=null&&w>=312&&(t.age>62||t.fame>0.8))cast.push([`${esc(t.name)} has been on the show ${tenureTxt(w)}${t.age>62?' and may retire soon':' and could be tempted away'}. Start thinking about who could step up.`,''])}
  for(const t of ppl)if(t.contract>0&&t.contract<=10)cast.push([`${esc(t.name)}'s contract ends in ${t.contract} weeks.`,'']);
+ if(['cancel','short','final'].includes(rec)||(st.trend??0)<-0.12){const D=rwDiag(s).filter(x=>RW[x.fix]);if(D.length&&!s.shop)cast.push([`A rework could help: ${D[0].t}`,`<button class="sm" data-act="rework" data-id="${s.id}">Rework the show</button>`])}
  if(talk&&ppl.length&&avg(ppl.map(val))<0.45&&rec!=='full')cast.push(['The hosts are not connecting. A stronger host could turn this around.',`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${ppl[0].id}">Replace ${esc(ppl[0].name.split(' ')[0])}</button>`]);
  const L={wait:'Keep watching',full:'Renew: full season',renew:'Renew',final:'Renew: final season',short:'Renew: short order',cancel:'Cancel'};
  if(talk)L.full=L.renew=L.final=L.short='Keep it on the air';L.cancel=talk?'Take it off the air':'Cancel';

@@ -1218,6 +1218,7 @@ function advanceWeek(){
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
+ tickRework();
  tickAud();
  tickBoard(res);
  tickMe();
@@ -1401,6 +1402,79 @@ function annualEmp(){
  for(const a of G.emp.owned){a.perf=clamp((a.perf||1)*rnd(0.9,1.12),0.6,1.5)}
  for(const k in G.emp.intl){const st=G.emp.intl[k];if(st.chan)st.perf=clamp((st.perf||1)*rnd(0.9,1.12),0.6,1.5)}
  if(G.emp.debt>0){const pay=Math.min(G.emp.debt,Math.max(0,G.cash-100*costInf())*0.25);if(pay>0){G.cash-=pay;G.emp.debt-=pay;mail('Treasury',`Paid down ${fm(pay)} of acquisition debt`,`Remaining debt: ${fm(G.emp.debt)}.`)}}
+}
+
+// ================= REWORKING A SHOW (retools, script doctors, new direction) =================
+// Each fix can be used once per season. Fixes that need time put the show "in the shop":
+// it keeps its slot but airs repeats until the new episodes are ready.
+const RW={
+ doctor:{n:'Bring in a script doctor',d:'Punch up the writing. Critics and viewers notice.',c:0.12,w:2,talk:0},
+ retool:{n:'Retool the premise',d:'A creative overhaul: new direction, new hook, fresh press. A gamble: it can come out better or worse.',c:0.5,w:4,talk:0},
+ tone:{n:'Change the tone',d:'Pick a new tone below.',c:0.2,w:3,talk:0},
+ younger:{n:'Retarget younger viewers',d:'Younger storylines and characters for the 18–49 demo.',c:0.15,w:2,talk:0},
+ safer:{n:'Make it advertiser-safe',d:'Tone down sex and violence: ad rates recover, critics shrug.',c:0.05,w:1,talk:1},
+ edgier:{n:'Push it edgier',d:'Cut through the clutter: younger, buzzier, riskier for sponsors.',c:0.08,w:1,talk:1},
+ consult:{n:'Bring in writers from the community',d:'For audience-focused shows that feel inauthentic.',c:0.2,w:2,talk:0,aud:1},
+ revamp:{n:'New set, segments & producers',d:'A fresh look and new recurring bits.',c:0.3,w:2,talk:2},
+ direction:{n:'Flip the editorial direction',d:'Go tabloid for ratings, or upscale for advertisers.',c:0.05,w:1,talk:2},
+};
+const isTalkS=s=>s.kind==='talk'||s.kind==='news';
+function rwAvail(s,k){
+ const f=RW[k];const talk=isTalkS(s);
+ if(talk&&f.talk===0)return false;if(!talk&&f.talk===2)return false;
+ if(f.aud&&!audK(s))return false;if(k==='direction'&&s.kind==='news')return false;
+ return true;
+}
+function rwUsed(s,k){return s.rw&&s.rw.season===s.season&&s.rw.used.includes(k)}
+function rwCost(s,k){return RW[k].c*costInf()*(TIERS[s.tier]?.m||1)}
+function rwDiag(s){
+ const out=[];const talk=isTalkS(s);const st=s.ss?.n?seasonStats(s):null;
+ if(!talk){
+  const w=T(s.writerId);
+  if(!w)out.push({t:'No showrunner: quality is slipping every week.',fix:'srun'});
+  else if(w.known.skill&&w.skill<0.45)out.push({t:`Showrunner ${esc(w.name)} isn't strong enough for this show.`,fix:'srun'});
+  if(s.q<0.5)out.push({t:`Critics say the writing is weak (${Math.round(s.q*100)}/100).`,fix:'doctor'});
+  if(s.season>=5||s.fatigue>0)out.push({t:`It's getting stale${s.season>=5?` in season ${s.season}`:''}. A retool can freshen it.`,fix:'retool'});
+  if(trend(s.g)<0.85)out.push({t:`${GEN[s.g].n}s are out of fashion right now. A new tone or premise could help.`,fix:'tone'});
+  if(s.youth<0.45&&(!st||st.young<0.95))out.push({t:'Its audience skews old, so advertisers pay less for it.',fix:'younger'});
+  if(castScore(s.cast)<0.42)out.push({t:'The cast isn\'t strong enough to carry it.',fix:'cast'});
+  if(audK(s)&&(s.auth??0.5)<0.45)out.push({t:`The ${AUD[s.aud].s} audience it was made for doesn't find it authentic.`,fix:'consult'});
+ }else{
+  if(s.buzz<0.25)out.push({t:'Nobody is talking about it. A revamp would get it noticed.',fix:'revamp'});
+  const H=s.hosts.map(T).filter(Boolean);if(H.length&&avg(H.map(h=>h.morale))<0.45)out.push({t:'The hosts are unhappy, and it shows on air.',fix:'revamp'});
+  if(!H.length)out.push({t:'It has no host.',fix:'host'});
+ }
+ if(s.edge>era('prog')*85+6)out.push({t:'Too racy for today\'s advertisers: its ad rates are discounted.',fix:'safer'});
+ if(s.status==='air'&&!talk){const p=gridPos(s.id);const best=slotAdvice(s,1,true)[0];if(p&&best){const cur=slotEst(s,p.n,p.c);if(best.rating>cur.rating*1.25)out.push({t:`It would likely do better at ${slotName(best)} (est. ${f1(best.rating)} vs ${f1(cur.rating)} now).`,fix:'move',n:best.n,c:best.c})}}
+ return out;
+}
+function rwApply(s,k,tone){
+ const w=T(s.writerId);const hit=x=>{if(w)w.morale=clamp(w.morale-x*(w.temper==='Auteur'?1.8:1))};
+ if(k==='doctor'){s.q=clamp(s.q+rnd(0.05,0.1),0,0.93);hit(0.08);return 'sharper scripts'}
+ if(k==='retool'){const fans=(s.last?.rel||0)>0.2;s.q=clamp(s.q+rnd(-0.04,0.13),0.1,0.93);s.broad=clamp(s.broad+rnd(-0.05,0.1));s.fatigue=0;s.buzz=clamp(s.buzz+(fans?-0.03:0.07));hit(0.12);return fans?'a new direction (some loyal fans are grumbling)':'a new direction and a burst of press'}
+ if(k==='tone'&&tone&&tone!==s.tone){s.tone=tone;if(tone==='prestige'){s.edge=clamp(s.edge+12,0,100);s.broad=clamp(s.broad-0.06);s.q=clamp(s.q+0.02)}else if(tone==='broad'){s.edge=clamp(s.edge-15,0,100);s.broad=clamp(s.broad+0.1)}else{s.edge=clamp(s.edge+8,0,100);s.broad=clamp(s.broad+0.05);s.buzz=clamp(s.buzz+0.04)}hit(0.1);return `a ${TONES[tone].toLowerCase()} tone`}
+ if(k==='younger'){s.youth=clamp(s.youth+0.12);s.q=clamp(s.q-0.01);hit(0.05);return 'younger storylines'}
+ if(k==='safer'){s.edge=clamp(s.edge-18,0,100);s.broad=clamp(s.broad+0.05);s.q=clamp(s.q-0.01);hit(0.08);return 'advertiser-safe content'}
+ if(k==='edgier'){s.edge=clamp(s.edge+15,0,100);s.youth=clamp(s.youth+0.06);s.q=clamp(s.q+0.02);s.broad=clamp(s.broad-0.05);s.buzz=clamp(s.buzz+0.03);return 'a sharper edge'}
+ if(k==='consult'){s.auth=clamp((s.auth??0.5)+0.25);s.q=clamp(s.q+0.01);return 'more authentic storytelling'}
+ if(k==='revamp'){s.buzz=clamp(s.buzz+0.1);for(const h of s.hosts.map(T).filter(Boolean))h.morale=clamp(h.morale+0.06);return 'a new set and segments'}
+ if(k==='direction'){s.tabloid=!s.tabloid;return s.tabloid?'a tabloid direction':'an upscale direction'}
+ return '';
+}
+function startRework(s,keys,tone){
+ const cost=sum(keys.map(k=>rwCost(s,k)));if(!spend(cost))return false;
+ const weeks=Math.max(...keys.map(k=>RW[k].w));
+ if(!s.rw||s.rw.season!==s.season)s.rw={season:s.season,used:[]};s.rw.used.push(...keys);
+ s.shop={until:G.t+weeks,keys,tone,prevHold:!!s.hold};
+ if(s.status==='air'&&!isTalkS(s))s.hold=true;
+ press('Broadcast Ledger',`${G.net.name} sends "${s.title}" back to the writers' room for a rework`);
+ return {cost,weeks};
+}
+function tickRework(){
+ for(const s of G.shows){if(!s.shop||G.t<s.shop.until)continue;
+  const res=s.shop.keys.map(k=>rwApply(s,k,s.shop.tone)).filter(Boolean);s.hold=s.shop.prevHold;s.shop=null;
+  mail('Head of Programming',`"${s.title}" is back from its rework`,`The new episodes feature ${res.join(', ')}. Critics now rate it ${Math.round(s.q*100)}/100. ${s.status==='air'?'New episodes resume this week.':'It\'s ready to schedule.'}`,true);
+ }
 }
 // ================= DECISION EVENTS =================
 // each: make(ctx) -> {title, body, from, choices:[{l,d}], def, block}; resolve(ctx, i) -> result html
@@ -1799,7 +1873,7 @@ function health(s){const o=s.last;if(!o||o.rel==null)return ['hn','new'];return 
 function cellTag(s){
  if(s.kind==='synd')return 'Reruns';if(s.kind==='movie')return 'Movie';
  if(s.kind==='tvm')return s.aired>=s.eps?'Repeat':'Premieres';
- const left=s.eps-s.aired;if(!s.last)return 'Premieres';if(left<=0)return '<span class="ctag warn">Repeats</span>';if(left<=2)return `<span class="ctag warn">${left} new left</span>`;if(s.hold)return '<span class="ctag">On hold</span>';return `${s.aired}/${s.eps}`;
+ if(s.shop)return '<span class="ctag">Reworking</span>';const left=s.eps-s.aired;if(!s.last)return 'Premieres';if(left<=0)return '<span class="ctag warn">Repeats</span>';if(left<=2)return `<span class="ctag warn">${left} new left</span>`;if(s.hold)return '<span class="ctag">On hold</span>';return `${s.aired}/${s.eps}`;
 }
 function needsSlot(){return G.shows.filter(s=>s.status==='ready'&&((eligibleGrid(0).includes(s)&&!(s.kind==='tvm'&&s.aired>=s.eps))||s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')))}
 function schedCheck(){
@@ -1857,6 +1931,7 @@ function schedList(sw){
   ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm" data-act="hold" data-id="${s.id}" title="Air repeats and save new episodes for later">${s.hold?'Resume new eps':'Hold new eps'}</button>`:''}
   ${canStunt?`<button class="sm pri" data-act="stunt" data-id="${s.id}" title="Big guest star, wedding or cliffhanger for next week">Sweeps stunt (${fm(0.4*costInf())})</button>`:''}
   ${canSynd?`<button class="sm" data-act="syndsell" data-id="${s.id}">Sell to syndication</button>`:''}
+  ${s.kind==='scripted'||s.kind==='unscripted'||isTalkS(s)?`<button class="sm" data-act="rework" data-id="${s.id}">${s.shop?'Reworking':'Rework'}</button>`:''}
   <button class="sm ghost" data-act="unair" data-id="${s.id}" title="Back to the shelf, not cancelled">Take off air</button>
   ${(s.kind==='scripted'||s.kind==='unscripted')?`<button class="sm ghost" data-act="cancel" data-id="${s.id}">Cancel</button>`:''}</div></td></tr>`};
  return `<div class="card"><h3>Everything on the air (${rows.length})</h3><p class="tiny dim">In schedule order: primetime Sunday to Saturday, then weekday slots. "Take off air" puts a show back on the shelf; "Cancel" ends it for good.</p>
@@ -2234,6 +2309,7 @@ function teamRec(s){
   else if(w.morale<0.35||(w.known.skill&&w.skill<0.5&&(['cancel','short'].includes(rec)||(st.trend??0)<-0.1))||(st.trend??0)<-0.2)cast.push([`Showrunner ${esc(w.name)} ${w.morale<0.35?`is burned out (morale ${pct(w.morale)})`:w.known.skill&&w.skill<0.5?'is not a strong writer':'has lost the thread'}. A new showrunner could turn it around.`,`<button class="sm" data-act="srun" data-id="${s.id}">Replace showrunner</button>`]);}
  for(const t of ppl){const w=onShowW(t);if(w!=null&&w>=312&&(t.age>62||t.fame>0.8))cast.push([`${esc(t.name)} has been on the show ${tenureTxt(w)}${t.age>62?' and may retire soon':' and could be tempted away'}. Start thinking about who could step up.`,''])}
  for(const t of ppl)if(t.contract>0&&t.contract<=10)cast.push([`${esc(t.name)}'s contract ends in ${t.contract} weeks.`,'']);
+ if(['cancel','short','final'].includes(rec)||(st.trend??0)<-0.12){const D=rwDiag(s).filter(x=>RW[x.fix]);if(D.length&&!s.shop)cast.push([`A rework could help: ${D[0].t}`,`<button class="sm" data-act="rework" data-id="${s.id}">Rework the show</button>`])}
  if(talk&&ppl.length&&avg(ppl.map(val))<0.45&&rec!=='full')cast.push(['The hosts are not connecting. A stronger host could turn this around.',`<button class="sm" data-act="replhost" data-id="${s.id}" data-h="${ppl[0].id}">Replace ${esc(ppl[0].name.split(' ')[0])}</button>`]);
  const L={wait:'Keep watching',full:'Renew: full season',renew:'Renew',final:'Renew: final season',short:'Renew: short order',cancel:'Cancel'};
  if(talk)L.full=L.renew=L.final=L.short='Keep it on the air';L.cancel=talk?'Take it off the air':'Cancel';
@@ -2458,7 +2534,7 @@ MOD.show=m=>{
  <div><div class="small dim">Ratings history</div>${spark(s.hist.map(h=>h.r),260,60)}</div></div>
  ${ppl.length?`<h4>Cast & hosts</h4><div class="pick" style="grid-template-columns:minmax(0,1fr)">${ppl.map(t=>{const i=s.cast.indexOf(t.id);const isCast=i>=0&&s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm';const role=s.hosts.includes(t.id)?'Host':i===0?'Lead':i===1?'Co-lead':'Supporting';
   return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span>${vetTag(t)}<br><span class="tiny">${onShowW(t)!=null?`On the show ${tenureTxt(onShowW(t))}`:''}${t.contract?` · contract ${t.contract} wk left`:''}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span><span class="row" style="gap:4px">${isCast&&i>0?`${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button>`:''}${i>=0&&(s.kind==='scripted'||s.kind==='unscripted')&&s.status!=='cancelled'&&s.status!=='done'?`<button class="sm" data-act="recastm" data-id="${s.id}" data-t="${t.id}" title="A new actor takes over this character">Recast</button>`:''}${s.status!=='cancelled'&&s.status!=='done'&&s.kind!=='synd'&&s.kind!=='movie'?`<button class="sm ghost" data-act="firem" data-id="${t.id}">Fire</button>`:''}</span></div>`}).join('')}</div>
- ${(s.kind==='scripted'||s.kind==='unscripted')&&s.status!=='cancelled'&&s.status!=='done'?`<p><button class="sm" data-act="addcastm" data-id="${s.id}">Add a cast member</button> <span class="tiny dim">Bring in someone new, or replace a departed star.</span></p>`:''}
+ ${(s.kind==='scripted'||s.kind==='unscripted'||isTalkS(s))&&(s.status==='air'||s.status==='ready')?`<p class="row" style="gap:6px;align-items:center">${s.kind==='scripted'||s.kind==='unscripted'?`<button class="sm" data-act="addcastm" data-id="${s.id}">Add a cast member</button>`:''}<button class="sm ${rwDiag(s).length?'pri':''}" data-act="rework" data-id="${s.id}">${s.shop?`Being reworked (${s.shop.until-G.t} wk)`:'Rework the show'}</button><span class="tiny dim">${s.shop?'New episodes are being rewritten.':rwDiag(s).length?`The team sees ${rwDiag(s).length} thing${rwDiag(s).length>1?'s':''} to fix.`:'Script doctor, retool, new tone, new audience.'}</span></p>`:''}
  ${s.alumni?.length?`<h4>Former cast & crew</h4><ul class="small" style="margin:0;padding-left:18px">${s.alumni.slice(-8).reverse().map(a=>`<li><b>${esc(a.name)}</b> (${esc(a.role)}) · ${tenureTxt(a.to-a.from)} on the show${a.why?`, ${esc(a.why)}`:''}</li>`).join('')}</ul>`:''}
  ${s.past?.length?`<h4>Season history</h4><div class="scroll"><table><thead><tr><th>Season</th><th class="n">Avg rating</th><th class="n">18–49</th><th class="n">Profit</th></tr></thead><tbody>${s.past.slice(-10).reverse().map(p=>`<tr><td>${p.season} <span class="tiny dim">(${p.y})</span></td><td class="n">${f1(p.r)}</td><td class="n">${f1(p.d)}</td><td class="n ${p.profit>=0?'good':'bad'}">${fm(p.profit)}</td></tr>`).join('')}<tr><td><b>${s.season} (now)</b></td><td class="n">${s.ss.n?f1(s.ss.r/s.ss.n):'—'}</td><td class="n">${s.ss.n?f1(s.ss.d/s.ss.n):'—'}</td><td class="n ${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</td></tr></tbody></table></div>`:''}
  ${s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm'?'<p class="tiny dim">Promoting swaps billing with whoever holds that spot. The new lead gets a 15% raise and a morale boost; the demoted star may sulk, especially with a big ego.</p>':''}`:''}
@@ -2620,6 +2696,20 @@ function fireInfo(t){
  const cause=t.known?.scandal||t.scandal>0.75||t.morale<0.25;
  return {s,i,host,role,buy,vet,hit,foes,cause};
 }
+MOD.rework=m=>{
+ const s=S(m.id);if(!s)return null;const talk=isTalkS(s);
+ if(s.shop)return `<h2>Reworking "${esc(s.title)}"</h2><p>The writers are on it. New episodes in ${s.shop.until-G.t} week${s.shop.until-G.t===1?'':'s'}${s.status==='air'&&!talk?'; repeats air in its slot until then':''}.</p><p><button data-act="close">OK</button></p>`;
+ const D=rwDiag(s);const rec=new Set(D.map(x=>x.fix));
+ const keys=Object.keys(RW).filter(k=>rwAvail(s,k));
+ const link=x=>x.fix==='srun'?`<button class="sm pri" data-act="srun" data-id="${s.id}">${T(s.writerId)?'Replace showrunner':'Hire a showrunner'}</button>`:x.fix==='cast'?`<button class="sm pri" data-act="addcastm" data-id="${s.id}">Add or recast</button>`:x.fix==='host'?`<button class="sm pri" data-act="tab" data-t="news">News & talk</button>`:x.fix==='move'?`<button class="sm pri" data-act="place" data-id="${s.id}" data-n="${x.n}" data-c="${x.c}">Move it there</button>`:RW[x.fix]?`<span class="pill okp">Fix below</span>`:'';
+ return `<h2>Rework "${esc(s.title)}"</h2>
+ <p class="small dim">${kindLabel(s)} · critics ${Math.round(s.q*100)}/100 · buzz ${stars(s.buzz)} · ${TONES[s.tone]||''}${s.last?` · last week ${f1(s.last.rating)} (${showVerdict(s)})`:''}</p>
+ <h4>What the team sees</h4>${D.length?`<ul class="small" style="padding-left:18px;margin:4px 0 10px">${D.map(x=>`<li style="margin-bottom:6px">${x.t} ${link(x)}</li>`).join('')}</ul>`:'<p class="small">Nothing is badly broken. A rework would be a gamble.</p>'}
+ <h4>Pick the fixes</h4><p class="tiny dim">Each fix can be used once a season. ${talk?'Changes take effect within a couple of weeks.':'While the writers work, the show keeps its slot and airs repeats.'}</p>
+ <div class="pick" style="grid-template-columns:minmax(0,1fr)">${keys.map(k=>{const used=rwUsed(s,k);const f=RW[k];
+  return `<label class="opt" style="cursor:${used?'default':'pointer'};${rec.has(k)?'border-color:var(--good)':''}"><input type="checkbox" id="rw-${k}" ${used?'disabled':''} ${rec.has(k)&&!used?'checked':''} style="width:20px;height:20px;flex:none"><span class="sp"><b>${f.n}</b>${rec.has(k)?' <span class="pill okp">Recommended</span>':''}${used?' <span class="pill">Used this season</span>':''}<br><span class="tiny dim">${f.d}</span><br><span class="tiny">${fm(rwCost(s,k))} · ${f.w} week${f.w>1?'s':''}</span>${k==='tone'?`<br><select id="rw-tonesel" style="margin-top:4px;max-width:260px">${Object.entries(TONES).filter(([t])=>t!==s.tone).map(([t,v])=>`<option value="${t}">${v}</option>`).join('')}</select>`:''}</span></label>`}).join('')}</div>
+ <p style="margin-top:12px"><button class="pri" data-act="rwgo" data-id="${s.id}">Start the rework</button> <button class="ghost" data-act="close">Not now</button></p>`;
+};
 MOD.firec=m=>{
  const t=T(m.id);if(!t)return null;const F=fireInfo(t);const s=F.s;
  const fx=[];
@@ -2733,6 +2823,9 @@ const ACT={
  tvmseries:d=>{const s=S(d.id);const msg=tvmToSeries(s,+d.n);mail('Head of Programming',`"${s.title}" goes to series`,msg);toast(msg.replace(/<[^>]+>/g,'').slice(0,120));save();closeM()},
  raise:d=>{const t=T(d.id);if(!spend(0))return;t.pay*=1.2;t.morale=clamp(t.morale+0.25);toast(`${t.name} feels appreciated`);save();UI.modal?renderModal():render()},
  writeoff:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
+ rework:d=>{if(UI.modal&&UI.modal.t!=='rework')UI.returnTo={...UI.modal};openM('rework',{id:d.id})},
+ rwgo:d=>{const s=S(d.id);const keys=Object.keys(RW).filter(k=>rwAvail(s,k)&&!rwUsed(s,k)&&$('rw-'+k)?.checked);if(!keys.length){toast('Pick at least one fix');return}
+  const r=startRework(s,keys,$('rw-tonesel')?.value);if(!r)return;toast(`Rework started: ${fm(r.cost)}. New episodes in ${r.weeks} week${r.weeks>1?'s':''}.`);save();closeM()},
  firem:d=>{if(UI.modal)UI.returnTo={...UI.modal};openM('firec',{id:d.id})},
  firego:d=>{const t=T(d.id);if(!t)return;const F=fireInfo(t);const s=F.s;let msg;
   if(d.how==='cause'){if(chance(0.25)){const suit=F.buy*1.5+0.1*costInf();G.cash-=suit;msg=`${t.name}'s lawyers sued; we settled for ${fm(suit)}.`;press('The Coast Wire',`${t.name} sues ${G.net.name} over firing`)}else{G.prestige+=1;msg=`${t.name} is out. The network looks decisive.`}}
