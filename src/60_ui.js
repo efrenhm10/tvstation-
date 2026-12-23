@@ -1,7 +1,7 @@
 // ================= UI STATE =================
 const UI={tab:'desk',modal:null,auto:false,pendingModal:null,rv:0,cc:{name:'Jordan Avery',age:38,bg:'news',style:'visionary',skin:2,hair:1,hc:0,suit:0,gl:false,net:'Horizon Broadcasting',ab:'HBN',logo:0,seed:150,diff:'easy',autoMemo:true},talentKind:'actor',mand:{g:'workcom',hook:0,tone:'broad',tier:2,fmt:'series',tvmType:'drama',w:null},tdev:null};
 const $=id=>document.getElementById(id);
-function toast(msg){const box=$('toast');const el=document.createElement('div');el.textContent=msg;box.appendChild(el);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>el.remove(),3800)}
+function toast(msg){const box=$('toast');const el=document.createElement('div');el.textContent=msg;box.appendChild(el);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>el.remove(),4500)}
 
 // ================= ART =================
 function face(o,sz=56){
