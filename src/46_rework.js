@@ -66,8 +66,48 @@ function startRework(s,keys,tone){
  return {cost,weeks};
 }
 function tickRework(){
+ for(const p of G.projects)if(p.rwUntil&&G.t>=p.rwUntil){p.rwUntil=0;const f=p.rwFix;p.rwFix=null;mail("Writers' room",`Rewrite done: "${p.title}"`,`Script score is now ${Math.round(p.script*100)}.${f?` Fixed: ${f.toLowerCase()}.`:''} Ready to shoot.`)}
  for(const s of G.shows){if(!s.shop||G.t<s.shop.until)continue;
   const res=s.shop.keys.map(k=>rwApply(s,k,s.shop.tone)).filter(Boolean);s.hold=s.shop.prevHold;s.shop=null;
   mail('Head of Programming',`"${s.title}" is back from its rework`,`The new episodes feature ${res.join(', ')}. Critics now rate it ${Math.round(s.q*100)}/100. ${s.status==='air'?'New episodes resume this week.':'It\'s ready to schedule.'}`,true);
  }
 }
+
+// ================= FIXING A PILOT BEFORE YOU ORDER IT =================
+const PFIX={
+ edit:{n:'Re-edit the pilot',d:'Tighten the cut and the music. Cheap; helps pacing.',c:0.1,w:1,when:sc=>sc.pacing<62},
+ rewrite:{n:'Rewrite and reshoot key scenes',d:'The writers fix the script\'s weakest spots, then you reshoot them.',c:0.5,w:3,when:sc=>sc.concept<62||sc.overall<58},
+ tone:{n:'Clarify the tone',d:'Reshoot scenes so it knows whether it\'s funny, scary or sexy.',c:0.3,w:2,when:sc=>sc.tone<58},
+ recast:{n:'Recast a role and reshoot',d:'Back to the casting room; reshooting with the new actor costs half a shoot.',c:0,w:0,when:sc=>sc.cast<58},
+};
+function pfixCost(p,k){return shootCost(p)*PFIX[k].c}
+function pfixFlaw(p,pred){const i=p.flaws.findIndex(f=>f.known&&pred(f));if(i<0)return '';const f=p.flaws.splice(i,1)[0];return f.t}
+function applyPilotFix(p,k){
+ const w=T(p.writerId);let fixed='';
+ if(k==='edit'){p.qAdj=(p.qAdj||0)+0.025;fixed=pfixFlaw(p,f=>/Pacing/.test(f.t))}
+ if(k==='rewrite'){p.script=clamp(p.script+rnd(0.04,0.09),0,0.95);fixed=pfixFlaw(p,f=>f.fx.q||f.fx.broad||f.fx.buzz);if(w)w.morale=clamp(w.morale-0.05)}
+ if(k==='tone'){p.broad=clamp(p.broad+0.06);fixed=pfixFlaw(p,f=>/Tone/.test(f.t)||/unlikable/.test(f.t))}
+ (p.fixUsed||(p.fixUsed=[])).push(k);
+ return fixed;
+}
+// ----- rewriting a locked script before shooting
+function canRewrite(p){return p.stage==='casting'&&(p.rewrites||0)<2&&!(p.rwUntil>G.t)}
+function rewriteCost(p){return 0.08*talentInf()*(TIERS[p.tier]?.m||1)}
+
+// ================= SYNDICATION =================
+const SYND_EPS=88;
+function syndShare(){return (G.flags.finsyn||G.sched.flat().filter(Boolean).length<=30)?1:0.5}
+function syndValue(s){return s.totalEps*Math.max(s.peak,1)*0.18*adInf()*(0.5+s.broad)*(s.epsynd?1.25:1)*syndShare()*(G.flags.libSold>G.t?0.6:1)}
+function syndBox(s){
+ if(s.kind!=='scripted'&&s.kind!=='unscripted')return '';
+ if(!s.owned)return `<h4>Syndication</h4><p class="small dim">Licensed from an outside studio, so the rerun money goes to them, not us. Shows we develop ourselves are ours to sell.</p>`;
+ if(s.synd)return `<h4>Syndication</h4><p class="small good">Sold into syndication${s.syndFor?` for ${fm(s.syndFor)}`:''}. Local stations air the reruns five days a week.</p>`;
+ const n=s.totalEps,left=Math.max(0,SYND_EPS-n),per=G.year<2010?22:13;
+ return `<h4>Syndication</h4>${bar(Math.min(1,n/SYND_EPS),n>=SYND_EPS?'var(--good)':'var(--sup)')}
+ <p class="small">${n>=SYND_EPS?`<b class="good">Ready to sell.</b> ${n} episodes in the can.`:`${n} of ${SYND_EPS} episodes. About ${Math.ceil(left/per)} more season${Math.ceil(left/per)>1?'s':''} to go (${left} episodes).`} Stations buy reruns of shows with about four seasons (${SYND_EPS} episodes) to air five days a week. You sell once, for a big lump sum.</p>
+ <p class="small">Sale value today: about <b>${fm(syndValue(s))}</b>. It grows with episodes, the show's peak rating and broad appeal${s.epsynd?', and episodic shows sell for 25% more':''}.${syndShare()<1?' <span class="warn">Until the fin-syn rules end, we keep only half (keep primetime at 15 hours or less to keep it all).</span>':''}</p>
+ ${n>=SYND_EPS?`<p><button class="pri" data-act="syndsell" data-id="${s.id}">Sell into syndication (${fm(syndValue(s))})</button> <span class="tiny dim">It can keep airing new episodes on our network.</span></p>`:''}`;
+}
+function tickSyndNotice(){for(const s of G.shows){if(s.owned&&!s.synd&&!s.syndMail&&(s.kind==='scripted'||s.kind==='unscripted')&&s.totalEps>=SYND_EPS){s.syndMail=1;mail('Business affairs',`"${s.title}" can now be sold into syndication`,`It has ${s.totalEps} episodes, enough for local stations to air reruns five days a week. Open the show and click "Sell into syndication". Right now it would fetch about ${fm(syndValue(s))}.`,true)}}}
+
+function shootPrice(p){return shootCost(p)*(p.reshootHalf?0.5:1)}

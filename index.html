@@ -83,6 +83,7 @@ main{padding:16px max(16px,2vw) 60px;max-width:1400px;margin:0 auto}
 .nowair{display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;flex-wrap:wrap}
 .recs{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:6px 0 12px}.recs>span{width:100%}.recs button{text-align:left;font-weight:500;flex:1 1 220px;line-height:1.35}.recs button.pri .dim{color:#fff}
 .pill.aud{background:#2a2140;border-color:#8a6fd1;color:#cbb8ff}
+.logl{font-style:italic;color:var(--ink);opacity:.85;margin:2px 0 8px}.pj .logl{margin:2px 0}
 .pill.okp{background:#1b3a28;border-color:var(--good);color:var(--good)}
 .dps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
 /* modal */
@@ -510,7 +511,7 @@ function newGame(cfg){
 function mkShow(o){
  const s={id:uid('sh'),title:o.title,g:o.g,kind:o.kind||'scripted',tone:o.tone||'broad',q:o.q??0.5,broad:o.broad??0.5,youth:o.youth??GEN[o.g].youth,edge:o.edge??GEN[o.g].edge,rep:o.rep??20,buzz:o.buzz??0.2,
   cast:o.cast||[],hosts:o.hosts||[],writerId:o.writerId||null,author:o.author||null,tier:o.tier||2,eps:o.eps??13,aired:0,totalEps:o.totalEps||0,season:1,costBase:o.costBase??GEN[o.g].cost,costMult:o.costMult||1,
-  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,aud:o.aud||'gen',auth:o.auth??0.5,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
+  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,log:o.log||'',hook:o.hook||'',aud:o.aud||'gen',auth:o.auth??0.5,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
  G.shows.push(s);return s;
 }
 
@@ -889,7 +890,7 @@ function makeTest(p){
 }
 function finishMovie(p){
  const q=projQuality(p);
- const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
+ const s=mkShow({log:p.log,hook:p.hook,aud:p.audk,auth:p.auth,title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
  s.prodPaid=true;s.srcG=p.srcG||p.g;s.proj={g:p.srcG||p.g,tone:p.tone,script:p.script,flaws:p.flaws,notes:p.notes,tier:p.tier,writerId:p.writerId,propQ:p.propQ,fid:p.fid};
  for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null}}
  G.projects=G.projects.filter(x=>x!==p);
@@ -901,7 +902,7 @@ function orderSeries(p,eps){
  let cm=1,buzz=p.buzz,edge=p.edge,youth=p.youth,broad=p.broad,rep=p.rep,fatigue=0;
  for(const f of p.flaws){cm*=f.fx.cost||1;if(f.fx.fatigue)fatigue=0.6}
  if(G.player.style==='visionary')cm*=1.1;
- const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
+ const s=mkShow({log:p.log,hook:p.hook,aud:p.audk,auth:p.auth,title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
  for(const id of cast){const t=T(id);if(!t)continue;t.net='P';t.deal='series';t.showId=s.id;t.contract=t.tier==='U'?312:t.tier==='C'?208:t.tier==='B'?156:ri(52,104)}
  const w=T(p.writerId);if(w){w.net='P';w.deal='series';w.showId=s.id;w.contract=Math.max(w.contract,156)}
  G.projects=G.projects.filter(x=>x!==p);
@@ -1218,7 +1219,7 @@ function advanceWeek(){
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
- tickRework();
+ tickRework();tickSyndNotice();
  tickAud();
  tickBoard(res);
  tickMe();
@@ -1471,11 +1472,51 @@ function startRework(s,keys,tone){
  return {cost,weeks};
 }
 function tickRework(){
+ for(const p of G.projects)if(p.rwUntil&&G.t>=p.rwUntil){p.rwUntil=0;const f=p.rwFix;p.rwFix=null;mail("Writers' room",`Rewrite done: "${p.title}"`,`Script score is now ${Math.round(p.script*100)}.${f?` Fixed: ${f.toLowerCase()}.`:''} Ready to shoot.`)}
  for(const s of G.shows){if(!s.shop||G.t<s.shop.until)continue;
   const res=s.shop.keys.map(k=>rwApply(s,k,s.shop.tone)).filter(Boolean);s.hold=s.shop.prevHold;s.shop=null;
   mail('Head of Programming',`"${s.title}" is back from its rework`,`The new episodes feature ${res.join(', ')}. Critics now rate it ${Math.round(s.q*100)}/100. ${s.status==='air'?'New episodes resume this week.':'It\'s ready to schedule.'}`,true);
  }
 }
+
+// ================= FIXING A PILOT BEFORE YOU ORDER IT =================
+const PFIX={
+ edit:{n:'Re-edit the pilot',d:'Tighten the cut and the music. Cheap; helps pacing.',c:0.1,w:1,when:sc=>sc.pacing<62},
+ rewrite:{n:'Rewrite and reshoot key scenes',d:'The writers fix the script\'s weakest spots, then you reshoot them.',c:0.5,w:3,when:sc=>sc.concept<62||sc.overall<58},
+ tone:{n:'Clarify the tone',d:'Reshoot scenes so it knows whether it\'s funny, scary or sexy.',c:0.3,w:2,when:sc=>sc.tone<58},
+ recast:{n:'Recast a role and reshoot',d:'Back to the casting room; reshooting with the new actor costs half a shoot.',c:0,w:0,when:sc=>sc.cast<58},
+};
+function pfixCost(p,k){return shootCost(p)*PFIX[k].c}
+function pfixFlaw(p,pred){const i=p.flaws.findIndex(f=>f.known&&pred(f));if(i<0)return '';const f=p.flaws.splice(i,1)[0];return f.t}
+function applyPilotFix(p,k){
+ const w=T(p.writerId);let fixed='';
+ if(k==='edit'){p.qAdj=(p.qAdj||0)+0.025;fixed=pfixFlaw(p,f=>/Pacing/.test(f.t))}
+ if(k==='rewrite'){p.script=clamp(p.script+rnd(0.04,0.09),0,0.95);fixed=pfixFlaw(p,f=>f.fx.q||f.fx.broad||f.fx.buzz);if(w)w.morale=clamp(w.morale-0.05)}
+ if(k==='tone'){p.broad=clamp(p.broad+0.06);fixed=pfixFlaw(p,f=>/Tone/.test(f.t)||/unlikable/.test(f.t))}
+ (p.fixUsed||(p.fixUsed=[])).push(k);
+ return fixed;
+}
+// ----- rewriting a locked script before shooting
+function canRewrite(p){return p.stage==='casting'&&(p.rewrites||0)<2&&!(p.rwUntil>G.t)}
+function rewriteCost(p){return 0.08*talentInf()*(TIERS[p.tier]?.m||1)}
+
+// ================= SYNDICATION =================
+const SYND_EPS=88;
+function syndShare(){return (G.flags.finsyn||G.sched.flat().filter(Boolean).length<=30)?1:0.5}
+function syndValue(s){return s.totalEps*Math.max(s.peak,1)*0.18*adInf()*(0.5+s.broad)*(s.epsynd?1.25:1)*syndShare()*(G.flags.libSold>G.t?0.6:1)}
+function syndBox(s){
+ if(s.kind!=='scripted'&&s.kind!=='unscripted')return '';
+ if(!s.owned)return `<h4>Syndication</h4><p class="small dim">Licensed from an outside studio, so the rerun money goes to them, not us. Shows we develop ourselves are ours to sell.</p>`;
+ if(s.synd)return `<h4>Syndication</h4><p class="small good">Sold into syndication${s.syndFor?` for ${fm(s.syndFor)}`:''}. Local stations air the reruns five days a week.</p>`;
+ const n=s.totalEps,left=Math.max(0,SYND_EPS-n),per=G.year<2010?22:13;
+ return `<h4>Syndication</h4>${bar(Math.min(1,n/SYND_EPS),n>=SYND_EPS?'var(--good)':'var(--sup)')}
+ <p class="small">${n>=SYND_EPS?`<b class="good">Ready to sell.</b> ${n} episodes in the can.`:`${n} of ${SYND_EPS} episodes. About ${Math.ceil(left/per)} more season${Math.ceil(left/per)>1?'s':''} to go (${left} episodes).`} Stations buy reruns of shows with about four seasons (${SYND_EPS} episodes) to air five days a week. You sell once, for a big lump sum.</p>
+ <p class="small">Sale value today: about <b>${fm(syndValue(s))}</b>. It grows with episodes, the show's peak rating and broad appeal${s.epsynd?', and episodic shows sell for 25% more':''}.${syndShare()<1?' <span class="warn">Until the fin-syn rules end, we keep only half (keep primetime at 15 hours or less to keep it all).</span>':''}</p>
+ ${n>=SYND_EPS?`<p><button class="pri" data-act="syndsell" data-id="${s.id}">Sell into syndication (${fm(syndValue(s))})</button> <span class="tiny dim">It can keep airing new episodes on our network.</span></p>`:''}`;
+}
+function tickSyndNotice(){for(const s of G.shows){if(s.owned&&!s.synd&&!s.syndMail&&(s.kind==='scripted'||s.kind==='unscripted')&&s.totalEps>=SYND_EPS){s.syndMail=1;mail('Business affairs',`"${s.title}" can now be sold into syndication`,`It has ${s.totalEps} episodes, enough for local stations to air reruns five days a week. Open the show and click "Sell into syndication". Right now it would fetch about ${fm(syndValue(s))}.`,true)}}}
+
+function shootPrice(p){return shootCost(p)*(p.reshootHalf?0.5:1)}
 // ================= DECISION EVENTS =================
 // each: make(ctx) -> {title, body, from, choices:[{l,d}], def, block}; resolve(ctx, i) -> result html
 const info=(title,body,from,fx)=>({make:()=>({title,body:typeof body==='function'?body():body,from,choices:[{l:'Noted',d:''}],def:0}),resolve:()=>{fx&&fx();return ''}});
@@ -1484,7 +1525,7 @@ const sn=id=>esc(S(id)?.title||'the show');
 const TVM_GENRE={drama:'med',truecrime:'cop',adapt:'soap',holiday:'famcom',reunion:'famcom',musical:'variety'};
 function tvmGenre(s){const g=s.srcG||s.proj?.g;return g&&GEN[g]&&g!=='tvm'&&g!=='movie'?g:TVM_GENRE[s.tvmType]||'soap'}
 function tvmToSeries(s,eps){if(s.spun)return 'Already a series.';s.spun=true;G.decisions=G.decisions.filter(d=>!(['spinoff','backdoor'].includes(d.key)&&d.ctx?.s===s.id));const g=tvmGenre(s);const R=s.tvmRes||s.last||{};const lift=(R.rel??0)>0.27?0.15:(R.rel??0)>0.2?0.1:0.04;
- const ns=mkShow({aud:s.aud,auth:s.auth,title:s.title,g,kind:UNSCRIPTED.includes(g)?'unscripted':'scripted',tone:s.tone,q:s.q,broad:s.broad,youth:s.youth,edge:s.edge,rep:s.rep,buzz:clamp(s.buzz+lift),cast:[...s.cast],writerId:s.writerId,author:s.author,tier:s.tier||2,eps,costBase:GEN[g].cost});
+ const ns=mkShow({log:s.log,aud:s.aud,auth:s.auth,title:s.title,g,kind:UNSCRIPTED.includes(g)?'unscripted':'scripted',tone:s.tone,q:s.q,broad:s.broad,youth:s.youth,edge:s.edge,rep:s.rep,buzz:clamp(s.buzz+lift),cast:[...s.cast],writerId:s.writerId,author:s.author,tier:s.tier||2,eps,costBase:GEN[g].cost});
  const lost=[];for(const id of [...ns.cast]){const t=T(id);if(t&&(t.net==='free'||t.net==='P')&&!t.showId){t.net='P';t.deal='series';t.showId=ns.id;t.contract=156;if(t.pay<askPay(t)*0.8)t.pay=askPay(t)*0.8}else{ns.cast=ns.cast.filter(x=>x!==id);if(t)lost.push(t.name)}}
  const w=T(ns.writerId);if(w&&w.showId&&w.showId!==ns.id)ns.writerId=null;else if(w){w.net='P';w.deal='series';w.showId=ns.id;w.contract=104}
  press('Broadcast Ledger',`${G.net.name} turns its ${s.mini?'miniseries':'TV movie'} "${s.title}" into a weekly series`);
@@ -1998,9 +2039,9 @@ TABV.dev=()=>{
  const lanes=[['writing','Breaking story'],['pitches','Pitches ready'],['script','Script in progress'],['casting','Casting'],['shooting','Shooting'],['tested','Test results']];
  const card=p=>{const st=p.stage;let act='';
   if(st==='pitches')act=`<button class="sm pri" data-act="pitches" data-id="${p.id}">Hear the pitches</button>`;
-  if(st==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);act=`<button class="sm" data-act="cast" data-id="${p.id}">Casting room</button>${done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot ${p.fmt==='series'?'pilot':'it'} (${fm(shootCost(p))})</button>`:''}`}
+  if(st==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);const rw=p.rwUntil>G.t;act=`<button class="sm" data-act="cast" data-id="${p.id}">Casting room</button>${rw?`<span class="pill">Rewriting · ${p.rwUntil-G.t} wk</span>`:done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">${p.reshootHalf?'Reshoot':'Shoot'} ${p.fmt==='series'?'pilot':'it'} (${fm(shootPrice(p))})</button>`:''}${canRewrite(p)?`<button class="sm" data-act="rewrite" data-id="${p.id}" title="The writers do another pass: better script, and they go after a known flaw">Rewrite script (${fm(rewriteCost(p))})</button>`:''}`}
   if(st==='tested')act=`<button class="sm pri" data-act="test" data-id="${p.id}">Read the report</button>`;
-  return `<div class="pj"><span class="tiny">${gdot(p.srcG==='tvm'?'tvm':p.g)}${p.fmt==='series'?(GEN[p.g]?.n||''):p.fmt==='mini'?'Miniseries':p.fmt==='backdoor'?'Backdoor pilot':'TV movie'}</span><b>${esc(p.title||p.hook)}</b><div class="tiny dim">${p.until>G.t?`${p.until-G.t} wk left`:''} ${p.writerId?esc(T(p.writerId)?.name||''):''}</div>${p.title&&st!=='writing'?(()=>{const a=slotAdvice(projShow(p),1)[0];return a?`<div class="tiny">Best slot: <b>${slotName(a)}</b></div>`:''})():''}<div class="row" style="gap:4px;margin-top:4px">${act}<button class="sm ghost" data-act="scrap" data-id="${p.id}">Scrap</button></div></div>`};
+  return `<div class="pj"><span class="tiny">${gdot(p.srcG==='tvm'?'tvm':p.g)}${p.fmt==='series'?(GEN[p.g]?.n||''):p.fmt==='mini'?'Miniseries':p.fmt==='backdoor'?'Backdoor pilot':'TV movie'}</span><b>${esc(p.title||p.hook)}</b>${audK({aud:p.audk})?audTag({aud:p.audk}):''}${p.log&&st!=='writing'&&st!=='pitches'?`<div class="tiny logl">${esc(p.log)}</div>`:''}<div class="tiny dim">${p.until>G.t?`${p.until-G.t} wk left`:''} ${p.writerId?esc(T(p.writerId)?.name||''):''}</div>${p.script!=null&&(st==='casting'||st==='script')?`<div class="tiny">Script ${Math.round(p.script*100)}/100${p.flaws?.some(f=>f.known)?` · <span class="warn">${p.flaws.filter(f=>f.known).map(f=>esc(f.t)).join('; ')}</span>`:''}</div>`:''}${p.title&&st!=='writing'?(()=>{const a=slotAdvice(projShow(p),1)[0];return a?`<div class="tiny">Best slot: <b>${slotName(a)}</b></div>`:''})():''}<div class="row" style="gap:4px;margin-top:4px">${act}<button class="sm ghost" data-act="scrap" data-id="${p.id}">Scrap</button></div></div>`};
  return `<div class="card"><h3>The pitch & writers' room mandate</h3><p class="small dim">Spot a gap in the schedule and order a concept from scratch. Star showrunners are fast and reliable with big egos; unproven writers are cheap, slow and wildly unpredictable.</p>
  <div class="g3">
  <div><label for="m-g">Genre</label><select id="m-g" data-m="g">${gens.map(g=>`<option value="${g}" ${M.g===g?'selected':''}>${GEN[g].n} (trend ${stars(trend(g)/1.5)})</option>`).join('')}</select></div>
@@ -2179,8 +2220,9 @@ function nextSteps(){
  if(nd)add(`<b>${nd} memo${nd>1?'s':''}</b> need${nd>1?'':'s'} your answer`,go('inbox','Answer'));
  for(const p of G.projects){const nm=esc(p.title||p.hook);
   if(p.stage==='pitches')add(`Writers are back with pitches for <b>${nm}</b>`,`<button class="sm pri" data-act="pitches" data-id="${p.id}">Hear pitches</button>`);
-  if(p.stage==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);add(done?`<b>${nm}</b> is cast and ready to shoot`:`<b>${nm}</b> needs a cast`,done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot (${fm(shootCost(p))})</button>`:`<button class="sm pri" data-act="cast" data-id="${p.id}">Casting room</button>`)}
+  if(p.stage==='casting'){const done=rolesFor(p).every(r=>p.cast[r]);add(done?`<b>${nm}</b> is cast and ready to shoot`:`<b>${nm}</b> needs a cast`,done?`<button class="sm pri" data-act="shoot" data-id="${p.id}">Shoot (${fm(shootPrice(p))})</button>`:`<button class="sm pri" data-act="cast" data-id="${p.id}">Casting room</button>`)}
   if(p.stage==='tested')add(`Test results are in for <b>${nm}</b>`,`<button class="sm pri" data-act="test" data-id="${p.id}">Read report</button>`)}
+ for(const s of G.shows.filter(s=>s.owned&&!s.synd&&(s.kind==='scripted'||s.kind==='unscripted')&&s.totalEps>=SYND_EPS).slice(0,2))add(`<b>${esc(s.title)}</b> can be sold into syndication for about ${fm(syndValue(s))}`,`<button class="sm pri" data-act="show" data-id="${s.id}">Sell it</button>`);
  const ready=G.shows.filter(s=>s.status==='ready'&&(s.kind!=='tvm'||s.aired<s.eps)&&s.kind!=='movie');
  for(const s of ready.slice(0,3))add(`<b>${esc(s.title)}</b> is ready to air but not scheduled`,go(s.kind==='talk'||(s.kind==='news'&&s.fmt!=='mag')?'news':'sched','Schedule'));
  const pros=G.talent.filter(t=>t.net==='scout').length;if(pros)add(`Scouts brought back <b>${pros} prospect${pros>1?'s':''}</b>`,go('talent','See them'));
@@ -2296,7 +2338,7 @@ function teamRec(s){
  else if(st.pw<0&&rel>0.14&&(st.young>1.1||s.q>0.7)){rec='short';why.push(st.young>1.1?'Loses money, but its audience skews young, which advertisers prize. Renew a short order and keep costs down.':'Loses money, but critics love it and it builds prestige. A short order limits the damage.')}
  else{rec='cancel';why.push(`Loses ${fm(-st.pw)} a week on a ${pct(st.share)} share.`)}
  if(!talk&&s.owned&&!s.synd&&s.totalEps<88&&s.totalEps>=40&&rec!=='cancel')why.push(`${88-s.totalEps} more episodes until it can be sold into syndication, a big payday.`);
- if(!talk&&s.owned&&s.totalEps>=88&&!s.synd)why.push('Has enough episodes to sell into syndication now (Schedule tab).');
+ if(!talk&&s.owned&&s.totalEps>=88&&!s.synd)why.push(`Has enough episodes to sell into syndication now, for about ${fm(syndValue(s))}: open the show and click "Sell into syndication".`);
  if(st.trend!=null&&Math.abs(st.trend)>0.1)why.push(st.trend>0?`Trending up ${Math.round(st.trend*100)}% over the last six weeks.`:`Trending down ${Math.round(-st.trend*100)}% over the last six weeks.`);
  // people
  const ppl=(talk?s.hosts:s.cast).map(T).filter(Boolean);const lead=ppl[0];
@@ -2476,7 +2518,7 @@ MOD.cast=m=>{
  const list=castPool(p,role,pool);
  const lead=T(p.cast.lead),co=T(p.cast.co);
  const recs=castRecs(p,role);const recIds=new Set(recs.map(r=>r.t.id));
- return `<h2>Casting: "${esc(p.title)}"</h2><p class="small dim">${p.fmt==='series'?'Series regulars sign multi-year deals.':'Movie stars who would never commit to a series will take a three-week TV-movie shoot.'} ${p.author?`Author ${esc(p.author.name)} is watching closely.`:''}</p>
+ return `<h2>Casting: "${esc(p.title)}"</h2>${p.log?`<p class="logl">${esc(p.log)}</p>`:''}<p class="small dim">${p.fmt==='series'?'Series regulars sign multi-year deals.':'Movie stars who would never commit to a series will take a three-week TV-movie shoot.'} ${p.author?`Author ${esc(p.author.name)} is watching closely.`:''}</p>
  <div class="row" style="align-items:flex-start">${roles.map(r=>{const t=T(p.cast[r]);const up=t&&r!=='lead'&&r!=='host'&&roles.includes('lead')?[r==='sup'&&roles.includes('co')?['co','Make co-lead']:null,['lead','Make lead']].filter(Boolean):[];return `<div style="display:flex;flex-direction:column;gap:4px"><button class="opt ${r===role?'sel':''}" data-act="castrole" data-id="${p.id}" data-r="${r}">${t?tface(t,36):''}<span><b>${ROLE_N[r]}</b><br><span class="tiny">${t?esc(t.name):'Open'}</span></span></button>${up.map(([to,l])=>`<button class="sm" data-act="promote" data-id="${p.id}" data-r="${r}" data-to="${to}">↑ ${l}</button>`).join('')}</div>`}).join('')}</div>
  ${roles.includes('lead')&&Object.keys(p.cast).length>1?'<p class="tiny dim">Promoting someone swaps them with whoever holds that role. The lead counts most toward the show\'s appeal.</p>':''}
  ${lead&&co?`<p class="small">${p.chemRead!=null?`Chemistry read: <b class="${p.chemRead>0.2?'good':p.chemRead<-0.2?'bad':''}">${p.chemRead>0.45?'Electric':p.chemRead>0.2?'Natural rapport':p.chemRead>-0.2?'Neutral':p.chemRead>-0.5?'Awkward':'Openly hostile'}</b>`:''} <button class="sm" data-act="chemread" data-id="${p.id}">Run a chemistry read (${fm(0.03*costInf())})</button></p>
@@ -2489,12 +2531,15 @@ MOD.cast=m=>{
 MOD.test=m=>{
  const p=PJ(m.id);if(!p||!p.test)return null;const sc=p.test.sc;
  const orders=G.year<2010?[6,13,22]:[8,10,13,22];
- return `<h2>Focus group: "${esc(p.title)}"</h2>
+ const fixes=Object.keys(PFIX).filter(k=>p.fmt==='series');
+ return `<h2>Focus group: "${esc(p.title)}"</h2>${p.log?`<p class="logl">${esc(p.log)}</p>`:''}<p class="tiny dim">Script ${Math.round(p.script*100)}/100${p.flaws.some(f=>f.known)?` · known flaws: ${p.flaws.filter(f=>f.known).map(f=>esc(f.t)).join('; ')}`:''}</p>
  <div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${Object.entries({overall:'Overall',pacing:'Pacing',tone:'Tone',cast:'Cast likability',concept:'Concept'}).map(([k,n])=>`<div class="card" style="padding:10px"><div class="small dim">${n}</div><b style="font-family:'Barlow Condensed';font-size:30px;color:${sc[k]>=65?'var(--good)':sc[k]<45?'var(--bad)':'var(--ink)'}">${sc[k]}</b></div>`).join('')}</div>
  <h4 style="margin-top:12px">What the room said</h4><ul>${p.test.notes.map(n=>`<li class="small">${esc(n)}</li>`).join('')}</ul>
  <p class="small dim">Focus groups are noisy. Scores are a guide, not a guarantee. Per-episode cost about ${fm(GEN[p.g].cost*TIERS[p.tier].m*costInf()+sum(rolesFor(p).map(r=>T(p.cast[r])?.pay||0))+(T(p.writerId)?.pay||0))}.</p>
  <h4>Best time slots for it</h4>${adviceHTML(projShow(p))}
- <div class="row">${orders.map(n=>`<button class="${n===13?'pri':''}" data-act="order" data-id="${p.id}" data-n="${n}">Order ${n} episodes</button>`).join('')}<button data-act="reshoot" data-id="${p.id}">Reshoot (${fm(shootCost(p)*0.5)})</button><button class="ghost" data-act="scrap" data-id="${p.id}">Pass</button></div>`;
+ <h4>Not all there? Fix the pilot first</h4><p class="tiny dim">Each fix sends a new cut back to the focus group. Recommended fixes target the weakest scores.</p>
+ <div class="pick">${fixes.map(k=>{const f=PFIX[k];const used=(p.fixUsed||[]).includes(k);const rec=f.when(sc);return `<button class="opt" data-act="pfix" data-id="${p.id}" data-k="${k}" ${used?'disabled':''} style="${rec&&!used?'border-color:var(--good)':''}"><span><b>${f.n}</b>${rec&&!used?' <span class="pill okp">Recommended</span>':''}${used?' <span class="pill">Done</span>':''}<br><span class="tiny dim">${f.d}</span><br><span class="tiny">${k==='recast'?`Reshoot ${fm(shootCost(p)*0.5)}`:`${fm(pfixCost(p,k))} · ${f.w} week${f.w>1?'s':''}`}</span></span></button>`}).join('')}</div>
+ <h4 style="margin-top:12px">Your decision</h4><div class="row">${orders.map(n=>`<button class="${n===13?'pri':''}" data-act="order" data-id="${p.id}" data-n="${n}">Order ${n} episodes</button>`).join('')}<button class="ghost" data-act="scrap" data-id="${p.id}">Pass</button></div>`;
 };
 MOD.renewals=m=>{
  const list=G.shows.filter(s=>(s.kind==='scripted'||s.kind==='unscripted')&&s.owned&&s.status!=='cancelled'&&s.status!=='done');
@@ -2529,13 +2574,14 @@ MOD.upfront=m=>{
 MOD.show=m=>{
  const s=S(m.id);if(!s)return null;const ppl=[...s.cast,...s.hosts].map(T).filter(Boolean);
  const n=s.ss.n||1;
- return `<h2>${esc(s.title)}</h2><p class="small">${kindLabel(s)} · ${TONES[s.tone]||''} · ${s.status==='air'?'On air '+esc(showSlot(s)):s.status} ${s.owned?'· owned by us':'· licensed'}</p>
+ return `<h2>${esc(s.title)} ${audTag(s)}</h2>${s.log?`<p class="logl">${esc(s.log)}</p>`:''}<p class="small">${kindLabel(s)} · ${TONES[s.tone]||''} · ${s.status==='air'?'On air '+esc(showSlot(s)):s.status} ${s.owned?'· owned by us':'· licensed'}</p>
  <div class="g2"><div class="kv"><span>Season</span><span>${s.season}</span><span>Episodes</span><span>${s.kind==='synd'?'Library':`${s.aired}/${s.eps} this order · ${s.totalEps} total`}</span><span>Buzz</span><span>${stars(s.buzz)}</span><span>Critics</span><span>${s.totalEps||s.aired?Math.round(s.q*100)+'/100':'Not yet reviewed'}</span><span>Edge</span><span>${Math.round(s.edge)}</span><span>Representation</span><span>${Math.round(s.rep)}</span>${audK(s)?`<span>Audience focus</span><span>${AUD[s.aud].n} · authenticity ${pct(s.auth??0.5)} · core audience +${pct(audBoost(s))}${audAd(s)<0.97?` · <span class="warn">advertisers pay ${pct(audAd(s))}</span>`:audAd(s)>1.02?` · <span class="good">ad premium ${pct(audAd(s)-1)}</span>`:''}</span>`:''}<span>Season average</span><span>${s.ss.n?`${f1(s.ss.r/n)} rating · ${f1(s.ss.d/n)} demo`:'—'}</span><span>Season P&L</span><span class="${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</span><span>Cost per new episode</span><span>${fm(costEp(s))}</span>${s.preempt?`<span>Preempted</span><span>${pct(s.preempt)} of clearance</span>`:''}${s.author?`<span>Author</span><span>${esc(s.author.name)} (${s.author.happy>0.6?'happy':s.author.happy<0.35?'furious':'uneasy'})</span>`:''}${s.notes.length?`<span>Network notes</span><span>${s.notes.length}</span>`:''}</div>
  <div><div class="small dim">Ratings history</div>${spark(s.hist.map(h=>h.r),260,60)}</div></div>
  ${ppl.length?`<h4>Cast & hosts</h4><div class="pick" style="grid-template-columns:minmax(0,1fr)">${ppl.map(t=>{const i=s.cast.indexOf(t.id);const isCast=i>=0&&s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm';const role=s.hosts.includes(t.id)?'Host':i===0?'Lead':i===1?'Co-lead':'Supporting';
   return `<div class="opt" style="cursor:default">${tface(t,40)}<span class="sp"><b><a href="#" data-act="tprof" data-id="${t.id}">${esc(t.name)}</a></b> <span class="pill">${role}</span>${vetTag(t)}<br><span class="tiny">${onShowW(t)!=null?`On the show ${tenureTxt(onShowW(t))}`:''}${t.contract?` · contract ${t.contract} wk left`:''}</span><br><span class="tiny dim">${t.kind==='actor'?esc(t.style):esc(t.arch||'')} · acting ${t.known.skill?stars(t.skill):'?'} · fame ${stars(t.fame)} · morale ${pct(t.morale)}</span></span><span class="row" style="gap:4px">${isCast&&i>0?`${i>1?`<button class="sm" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="1">↑ Co-lead</button>`:''}<button class="sm pri" data-act="spromote" data-id="${s.id}" data-t="${t.id}" data-to="0">↑ Make lead</button>`:''}${i>=0&&(s.kind==='scripted'||s.kind==='unscripted')&&s.status!=='cancelled'&&s.status!=='done'?`<button class="sm" data-act="recastm" data-id="${s.id}" data-t="${t.id}" title="A new actor takes over this character">Recast</button>`:''}${s.status!=='cancelled'&&s.status!=='done'&&s.kind!=='synd'&&s.kind!=='movie'?`<button class="sm ghost" data-act="firem" data-id="${t.id}">Fire</button>`:''}</span></div>`}).join('')}</div>
  ${(s.kind==='scripted'||s.kind==='unscripted'||isTalkS(s))&&(s.status==='air'||s.status==='ready')?`<p class="row" style="gap:6px;align-items:center">${s.kind==='scripted'||s.kind==='unscripted'?`<button class="sm" data-act="addcastm" data-id="${s.id}">Add a cast member</button>`:''}<button class="sm ${rwDiag(s).length?'pri':''}" data-act="rework" data-id="${s.id}">${s.shop?`Being reworked (${s.shop.until-G.t} wk)`:'Rework the show'}</button><span class="tiny dim">${s.shop?'New episodes are being rewritten.':rwDiag(s).length?`The team sees ${rwDiag(s).length} thing${rwDiag(s).length>1?'s':''} to fix.`:'Script doctor, retool, new tone, new audience.'}</span></p>`:''}
  ${s.alumni?.length?`<h4>Former cast & crew</h4><ul class="small" style="margin:0;padding-left:18px">${s.alumni.slice(-8).reverse().map(a=>`<li><b>${esc(a.name)}</b> (${esc(a.role)}) · ${tenureTxt(a.to-a.from)} on the show${a.why?`, ${esc(a.why)}`:''}</li>`).join('')}</ul>`:''}
+ ${syndBox(s)}
  ${s.past?.length?`<h4>Season history</h4><div class="scroll"><table><thead><tr><th>Season</th><th class="n">Avg rating</th><th class="n">18–49</th><th class="n">Profit</th></tr></thead><tbody>${s.past.slice(-10).reverse().map(p=>`<tr><td>${p.season} <span class="tiny dim">(${p.y})</span></td><td class="n">${f1(p.r)}</td><td class="n">${f1(p.d)}</td><td class="n ${p.profit>=0?'good':'bad'}">${fm(p.profit)}</td></tr>`).join('')}<tr><td><b>${s.season} (now)</b></td><td class="n">${s.ss.n?f1(s.ss.r/s.ss.n):'—'}</td><td class="n">${s.ss.n?f1(s.ss.d/s.ss.n):'—'}</td><td class="n ${s.ss.profit>=0?'good':'bad'}">${fm(s.ss.profit)}</td></tr></tbody></table></div>`:''}
  ${s.cast.length>1&&s.kind!=='talk'&&s.kind!=='news'&&s.kind!=='tvm'?'<p class="tiny dim">Promoting swaps billing with whoever holds that spot. The new lead gets a 15% raise and a morale boost; the demoted star may sulk, especially with a big ego.</p>':''}`:''}
  ${s.kind==='tvm'&&s.aired>=s.eps&&!s.spun?(()=>{const R=s.tvmRes||s.last;const v=R?.rel??0;return `<div class="hint"><b>Turn it into a series?</b> ${R?`It drew a ${f1(R.rating)} rating and ${f1(R.demo)} in 18–49. Your team says: <b class="${v>0.22?'good':v>0.15?'warn':'bad'}">${v>0.27?'a clear yes, audiences loved it':v>0.22?'worth a series':v>0.15?'a gamble: try a short order':'probably not, it was soft'}</b>.`:'It has not aired yet.'} It would become a weekly ${GEN[tvmGenre(s)].n.toLowerCase()}.<div class="row" style="margin-top:6px"><button class="sm" data-act="tvmseries" data-id="${s.id}" data-n="6">Order 6 episodes (tryout)</button><button class="sm ${v>0.22?'pri':''}" data-act="tvmseries" data-id="${s.id}" data-n="13">Order 13 episodes</button></div></div>`})():s.spun?'<p class="small dim">This movie has already been turned into a series.</p>':''}
@@ -2570,7 +2616,7 @@ MOD.over=()=>{
 };
 MOD.help=()=>{
  const o=G.opts||{};
- const gl=[['Rating / share','Rating is the % of all TV homes watching. Share is the % of homes with the TV on that picked you.'],['18–49','Viewers aged 18 to 49. Advertisers pay most for them, so this number drives your ad money.'],['Clearance','How much of the country has a local station carrying you. Every show\'s audience is multiplied by it.'],['Lead-in','A strong show passes viewers to the next show that night, especially a similar genre.'],['Upfront','Each May you pre-sell ads for the fall at a guaranteed 18–49 rating.'],['Make-goods','If a show misses the upfront guarantee, you owe advertisers free ad spots.'],['Scatter','Ads sold week by week at market price, outside the upfront deal.'],['Sweeps','Four weeks in Feb, May, Jul and Nov when ratings set local ad prices. Air your best stuff then.'],['Board confidence','If it hits 0 you are fired. Profit, growth, hits and awards raise it.'],['Live+3 / Live+7','From the 2000s, viewers watching on a DVR within 3 or 7 days count, but advertisers value live viewing most.']];
+ const gl=[['Syndication','Once a show you own reaches about 88 episodes (four seasons), you can sell its reruns to local stations for a big one-time payment. Open the show and click "Sell into syndication". Shows licensed from outside studios can\'t be sold.'],['Rating / share','Rating is the % of all TV homes watching. Share is the % of homes with the TV on that picked you.'],['18–49','Viewers aged 18 to 49. Advertisers pay most for them, so this number drives your ad money.'],['Clearance','How much of the country has a local station carrying you. Every show\'s audience is multiplied by it.'],['Lead-in','A strong show passes viewers to the next show that night, especially a similar genre.'],['Upfront','Each May you pre-sell ads for the fall at a guaranteed 18–49 rating.'],['Make-goods','If a show misses the upfront guarantee, you owe advertisers free ad spots.'],['Scatter','Ads sold week by week at market price, outside the upfront deal.'],['Sweeps','Four weeks in Feb, May, Jul and Nov when ratings set local ad prices. Air your best stuff then.'],['Board confidence','If it hits 0 you are fired. Profit, growth, hits and awards raise it.'],['Live+3 / Live+7','From the 2000s, viewers watching on a DVR within 3 or 7 days count, but advertisers value live viewing most.']];
  return `<h2>Help & settings</h2>
  <h3>Settings</h3>
  <label for="o-diff">Difficulty</label><select id="o-diff" data-opt="diff">${Object.entries(DIFF).map(([k,v])=>`<option value="${k}" ${(o.diff||'normal')===k?'selected':''}>${v.n}: ${v.d}</option>`).join('')}</select>
@@ -2888,7 +2934,7 @@ const ACT={
   if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}
   const s=S(d.id);s.hold=!s.hold;render()},
  stunt:d=>{const s=S(d.id);if(!spend(0.4*costInf()))return;s.stunt=G.t+1;s.buzz=clamp(s.buzz+0.06);toast('Stunt booked for next week');save();render()},
- syndsell:d=>{const s=S(d.id);const share=(G.flags.finsyn||G.sched.flat().filter(Boolean).length<=30)?1:0.5;const lump=s.totalEps*Math.max(s.peak,1)*0.18*adInf()*(0.5+s.broad)*(s.epsynd?1.25:1)*share*(G.flags.libSold>G.t?0.6:1);G.cash+=lump;s.synd=true;press('Broadcast Ledger',`"${s.title}" sold into syndication for ${fm(lump)}`);mail('Business affairs','Syndication sale: '+s.title,`Local stations will air reruns five days a week. We banked ${fm(lump)}${share<1?' (half, since the fin-syn rules still limit our backend)':''}.`);save();render()},
+ syndsell:d=>{const s=S(d.id);if(!s||s.synd||!s.owned||s.totalEps<SYND_EPS)return;const share=syndShare();const lump=syndValue(s);G.cash+=lump;s.synd=true;s.syndFor=lump;press('Broadcast Ledger',`"${s.title}" sold into syndication for ${fm(lump)}`);mail('Business affairs','Syndication sale: '+s.title,`Local stations will air reruns five days a week. We banked ${fm(lump)}${share<1?' (half, since the fin-syn rules still limit our backend)':''}.`);toast(`Sold "${s.title}" into syndication for ${fm(lump)}`);save();UI.modal?renderModal():render()},
  cancel:d=>{const s=S(d.id);unschedule(d.id);s.status='cancelled';for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null;t.deal=null}}const w=T(s.writerId);if(w){w.showId=null;w.net='free'}press('Broadcast Ledger',`${G.net.name} cancels "${s.title}"`);render();save()},
  rv:d=>{UI.rv=+d.i;render()},
  blind:d=>{const a=G.auctions.find(x=>x.id===d.id);const v=+$('bid-'+d.id).value;if(!(v>=a.min)){toast('Minimum bid is '+fm(a.min));return}if(v>G.cash+40){toast('Too rich for the board');return}a.playerBid=v;toast('Sealed bid submitted: '+fm(v));save();render()},
@@ -2952,9 +2998,16 @@ const ACT={
   const next=rolesFor(p).find(x=>!p.cast[x]);if(next)UI.modal.role=next;
   save();renderModal()},
  chemread:d=>{const p=PJ(d.id);if(!spend(0.03*costInf()))return;const a=T(p.cast.lead),b=T(p.cast.co);p.chemRead=chem(a,b);a.known.skill=b.known.skill=true;save();renderModal()},
- shoot:d=>{const p=PJ(d.id);const c=shootCost(p);if(!spend(c))return;p.stage='shooting';p.until=G.t+(p.rush?3:p.fmt==='series'?3:p.fmt==='mini'?6:4);toast(`Cameras rolling on "${p.title}"`);save();render()},
+ shoot:d=>{const p=PJ(d.id);if(p.rwUntil>G.t){toast('The rewrite is still in progress');return}const c=shootPrice(p);if(!spend(c))return;p.reshootHalf=false;p.stage='shooting';p.until=G.t+(p.rush?3:p.fmt==='series'?3:p.fmt==='mini'?6:4);toast(`Cameras rolling on "${p.title}"`);save();render()},
  test:d=>openM('test',{id:d.id}),
  order:d=>{const p=PJ(d.id);const s=orderSeries(p,+d.n);toast(`"${s.title}" ordered: schedule it from the shelf`);closeM();save()},
+ pfix:d=>{const p=PJ(d.id);const k=d.k;if(!p||(p.fixUsed||[]).includes(k))return;
+  if(k==='recast'){(p.fixUsed||(p.fixUsed=[])).push(k);p.stage='casting';p.reshootHalf=true;closeM();openM('cast',{id:p.id});toast('Swap out whoever isn\'t working, then reshoot at half price.');save();return}
+  if(!spend(pfixCost(p,k)))return;const fixed=applyPilotFix(p,k);p.stage='shooting';p.until=G.t+PFIX[k].w;
+  toast(`${PFIX[k].n}: a new cut goes back to the focus group in ${PFIX[k].w} week${PFIX[k].w>1?'s':''}.${fixed?' Fixing: '+fixed.toLowerCase()+'.':''}`);closeM();save()},
+ rewrite:d=>{const p=PJ(d.id);if(!p||!canRewrite(p))return;if(!spend(rewriteCost(p)))return;p.rewrites=(p.rewrites||0)+1;
+  p.script=clamp(p.script+rnd(0.03,0.08),0,0.95);p.rwFix=pfixFlaw(p,f=>f.fx.q||f.fx.broad||f.fx.buzz||f.fx.youth)||null;p.rwUntil=G.t+2;
+  toast(`Rewrite ordered: 2 weeks.${p.rwFix?' Targeting: '+p.rwFix.toLowerCase()+'.':''}`);save();render()},
  reshoot:d=>{const p=PJ(d.id);if(!spend(shootCost(p)*0.5))return;p.qAdj=(p.qAdj||0)+0.04;const w=T(p.writerId);if(w)w.morale=clamp(w.morale-0.05);p.stage='shooting';p.until=G.t+2;closeM();save()},
  scrap:d=>{const p=PJ(d.id);G.projects=G.projects.filter(x=>x!==p);if(UI.modal)closeM();else render();save()},
  scout:d=>{const s=G.scouts.find(x=>x.id===d.id);s.task=$('sc-'+d.id).value;s.until=G.t+ri(2,3);save();render()},

@@ -135,7 +135,7 @@ const ACT={
   if(d.sign){const t=T(d.id);if(!t)return;if(t.noncompete>0){toast('Non-compete: wait '+t.noncompete+' weeks');return}if(t.tier==='A'&&chance(0.5)){toast(t.name+' passes on a holding deal');return}signHolding(t,1);toast('Signed '+t.name+' to a holding deal');save();render();return}
   const s=S(d.id);s.hold=!s.hold;render()},
  stunt:d=>{const s=S(d.id);if(!spend(0.4*costInf()))return;s.stunt=G.t+1;s.buzz=clamp(s.buzz+0.06);toast('Stunt booked for next week');save();render()},
- syndsell:d=>{const s=S(d.id);const share=(G.flags.finsyn||G.sched.flat().filter(Boolean).length<=30)?1:0.5;const lump=s.totalEps*Math.max(s.peak,1)*0.18*adInf()*(0.5+s.broad)*(s.epsynd?1.25:1)*share*(G.flags.libSold>G.t?0.6:1);G.cash+=lump;s.synd=true;press('Broadcast Ledger',`"${s.title}" sold into syndication for ${fm(lump)}`);mail('Business affairs','Syndication sale: '+s.title,`Local stations will air reruns five days a week. We banked ${fm(lump)}${share<1?' (half, since the fin-syn rules still limit our backend)':''}.`);save();render()},
+ syndsell:d=>{const s=S(d.id);if(!s||s.synd||!s.owned||s.totalEps<SYND_EPS)return;const share=syndShare();const lump=syndValue(s);G.cash+=lump;s.synd=true;s.syndFor=lump;press('Broadcast Ledger',`"${s.title}" sold into syndication for ${fm(lump)}`);mail('Business affairs','Syndication sale: '+s.title,`Local stations will air reruns five days a week. We banked ${fm(lump)}${share<1?' (half, since the fin-syn rules still limit our backend)':''}.`);toast(`Sold "${s.title}" into syndication for ${fm(lump)}`);save();UI.modal?renderModal():render()},
  cancel:d=>{const s=S(d.id);unschedule(d.id);s.status='cancelled';for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null;t.deal=null}}const w=T(s.writerId);if(w){w.showId=null;w.net='free'}press('Broadcast Ledger',`${G.net.name} cancels "${s.title}"`);render();save()},
  rv:d=>{UI.rv=+d.i;render()},
  blind:d=>{const a=G.auctions.find(x=>x.id===d.id);const v=+$('bid-'+d.id).value;if(!(v>=a.min)){toast('Minimum bid is '+fm(a.min));return}if(v>G.cash+40){toast('Too rich for the board');return}a.playerBid=v;toast('Sealed bid submitted: '+fm(v));save();render()},
@@ -199,9 +199,16 @@ const ACT={
   const next=rolesFor(p).find(x=>!p.cast[x]);if(next)UI.modal.role=next;
   save();renderModal()},
  chemread:d=>{const p=PJ(d.id);if(!spend(0.03*costInf()))return;const a=T(p.cast.lead),b=T(p.cast.co);p.chemRead=chem(a,b);a.known.skill=b.known.skill=true;save();renderModal()},
- shoot:d=>{const p=PJ(d.id);const c=shootCost(p);if(!spend(c))return;p.stage='shooting';p.until=G.t+(p.rush?3:p.fmt==='series'?3:p.fmt==='mini'?6:4);toast(`Cameras rolling on "${p.title}"`);save();render()},
+ shoot:d=>{const p=PJ(d.id);if(p.rwUntil>G.t){toast('The rewrite is still in progress');return}const c=shootPrice(p);if(!spend(c))return;p.reshootHalf=false;p.stage='shooting';p.until=G.t+(p.rush?3:p.fmt==='series'?3:p.fmt==='mini'?6:4);toast(`Cameras rolling on "${p.title}"`);save();render()},
  test:d=>openM('test',{id:d.id}),
  order:d=>{const p=PJ(d.id);const s=orderSeries(p,+d.n);toast(`"${s.title}" ordered: schedule it from the shelf`);closeM();save()},
+ pfix:d=>{const p=PJ(d.id);const k=d.k;if(!p||(p.fixUsed||[]).includes(k))return;
+  if(k==='recast'){(p.fixUsed||(p.fixUsed=[])).push(k);p.stage='casting';p.reshootHalf=true;closeM();openM('cast',{id:p.id});toast('Swap out whoever isn\'t working, then reshoot at half price.');save();return}
+  if(!spend(pfixCost(p,k)))return;const fixed=applyPilotFix(p,k);p.stage='shooting';p.until=G.t+PFIX[k].w;
+  toast(`${PFIX[k].n}: a new cut goes back to the focus group in ${PFIX[k].w} week${PFIX[k].w>1?'s':''}.${fixed?' Fixing: '+fixed.toLowerCase()+'.':''}`);closeM();save()},
+ rewrite:d=>{const p=PJ(d.id);if(!p||!canRewrite(p))return;if(!spend(rewriteCost(p)))return;p.rewrites=(p.rewrites||0)+1;
+  p.script=clamp(p.script+rnd(0.03,0.08),0,0.95);p.rwFix=pfixFlaw(p,f=>f.fx.q||f.fx.broad||f.fx.buzz||f.fx.youth)||null;p.rwUntil=G.t+2;
+  toast(`Rewrite ordered: 2 weeks.${p.rwFix?' Targeting: '+p.rwFix.toLowerCase()+'.':''}`);save();render()},
  reshoot:d=>{const p=PJ(d.id);if(!spend(shootCost(p)*0.5))return;p.qAdj=(p.qAdj||0)+0.04;const w=T(p.writerId);if(w)w.morale=clamp(w.morale-0.05);p.stage='shooting';p.until=G.t+2;closeM();save()},
  scrap:d=>{const p=PJ(d.id);G.projects=G.projects.filter(x=>x!==p);if(UI.modal)closeM();else render();save()},
  scout:d=>{const s=G.scouts.find(x=>x.id===d.id);s.task=$('sc-'+d.id).value;s.until=G.t+ri(2,3);save();render()},

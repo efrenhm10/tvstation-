@@ -111,7 +111,7 @@ function newGame(cfg){
 function mkShow(o){
  const s={id:uid('sh'),title:o.title,g:o.g,kind:o.kind||'scripted',tone:o.tone||'broad',q:o.q??0.5,broad:o.broad??0.5,youth:o.youth??GEN[o.g].youth,edge:o.edge??GEN[o.g].edge,rep:o.rep??20,buzz:o.buzz??0.2,
   cast:o.cast||[],hosts:o.hosts||[],writerId:o.writerId||null,author:o.author||null,tier:o.tier||2,eps:o.eps??13,aired:0,totalEps:o.totalEps||0,season:1,costBase:o.costBase??GEN[o.g].cost,costMult:o.costMult||1,
-  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,aud:o.aud||'gen',auth:o.auth??0.5,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
+  status:'ready',hold:false,hist:[],ss:{r:0,d:0,n:0,profit:0},peak:0,owned:o.owned!==false,synd:false,fatigue:o.fatigue||0,tvmType:o.tvmType||null,backdoor:!!o.backdoor,preempt:0,fmt:o.fmt||null,log:o.log||'',hook:o.hook||'',aud:o.aud||'gen',auth:o.auth??0.5,war:0,createdT:G.t,last:null,notes:o.notes||[],epsynd:!!o.epsynd,mini:!!o.mini};
  G.shows.push(s);return s;
 }
 

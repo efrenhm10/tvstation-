@@ -137,7 +137,7 @@ function makeTest(p){
 }
 function finishMovie(p){
  const q=projQuality(p);
- const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
+ const s=mkShow({log:p.log,hook:p.hook,aud:p.audk,auth:p.auth,title:p.title,g:'tvm',kind:'tvm',tone:p.tone,q,broad:p.broad,youth:p.youth,edge:p.edge,rep:p.rep,buzz:p.buzz+(p.fmt==='mini'?0.1:0),cast:rolesFor(p).map(r=>p.cast[r]).filter(Boolean),writerId:p.writerId,author:p.author,tier:p.tier,eps:p.fmt==='mini'?2:1,costBase:0,tvmType:p.tvmType,backdoor:p.fmt==='backdoor',mini:p.fmt==='mini'});
  s.prodPaid=true;s.srcG=p.srcG||p.g;s.proj={g:p.srcG||p.g,tone:p.tone,script:p.script,flaws:p.flaws,notes:p.notes,tier:p.tier,writerId:p.writerId,propQ:p.propQ,fid:p.fid};
  for(const id of s.cast){const t=T(id);if(t&&t.deal!=='holding'){t.net='free';t.showId=null}}
  G.projects=G.projects.filter(x=>x!==p);
@@ -149,7 +149,7 @@ function orderSeries(p,eps){
  let cm=1,buzz=p.buzz,edge=p.edge,youth=p.youth,broad=p.broad,rep=p.rep,fatigue=0;
  for(const f of p.flaws){cm*=f.fx.cost||1;if(f.fx.fatigue)fatigue=0.6}
  if(G.player.style==='visionary')cm*=1.1;
- const s=mkShow({aud:p.audk,auth:p.auth,title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
+ const s=mkShow({log:p.log,hook:p.hook,aud:p.audk,auth:p.auth,title:p.title,g,kind,tone:p.tone,q:p.qTrue,broad,youth,edge,rep,buzz:buzz+(p.test?p.test.sc.overall/400:0),cast,writerId:p.writerId,author:p.author,tier:p.tier,eps,costBase:GEN[g].cost,costMult:cm,fatigue,notes:p.notes,epsynd:p.notes.includes('episodic')});
  for(const id of cast){const t=T(id);if(!t)continue;t.net='P';t.deal='series';t.showId=s.id;t.contract=t.tier==='U'?312:t.tier==='C'?208:t.tier==='B'?156:ri(52,104)}
  const w=T(p.writerId);if(w){w.net='P';w.deal='series';w.showId=s.id;w.contract=Math.max(w.contract,156)}
  G.projects=G.projects.filter(x=>x!==p);
@@ -466,7 +466,7 @@ function advanceWeek(){
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);
- tickRework();
+ tickRework();tickSyndNotice();
  tickAud();
  tickBoard(res);
  tickMe();
