@@ -383,9 +383,18 @@ function prune(){
  for(const s of G.shows)if(dropS.has(s.id))for(const id of [...s.cast,...s.hosts]){const t=T(id);if(t&&t.showId===s.id){t.showId=null;if(t.net==='P'&&t.deal==='series'){t.net='free';t.deal=null}}}
  G.shows=G.shows.filter(s=>!dropS.has(s.id));
  const inUse=new Set();for(const s of G.shows){s.cast.forEach(x=>inUse.add(x));s.hosts.forEach(x=>inUse.add(x));if(s.writerId)inUse.add(s.writerId)}for(const p of G.projects){Object.values(p.cast).forEach(x=>inUse.add(x));if(p.writerId)inUse.add(p.writerId)}
- const free=G.talent.filter(t=>t.net==='free'&&!inUse.has(t.id)).sort((a,b)=>b.fame+b.skill*0.3-(a.fame+a.skill*0.3));
+ const free=G.talent.filter(t=>t.net==='free'&&!inUse.has(t.id)&&t.kind!=='writer').sort((a,b)=>b.fame+b.skill*0.3-(a.fame+a.skill*0.3));
  const drop=new Set(free.slice(170).map(t=>t.id));
  if(drop.size)G.talent=G.talent.filter(t=>!drop.has(t.id));
+}
+// keep a healthy pool of writers available to hire: stars, working writers and unproven new voices
+function ensureWriters(){
+ const avail=G.talent.filter(t=>t.kind==='writer'&&(t.net==='free'||(t.net==='P'&&!t.showId)));
+ const want={A:4,B:6,U:5};
+ for(const tier of ['A','B','U']){let have=avail.filter(t=>t.tier===tier).length;while(have<want[tier]){mkTalent('writer',tier,tier==='A'?{skill:rnd(0.7,0.93)}:tier==='B'?{skill:rnd(0.45,0.75)}:{});have++}}
+ // trim the oldest surplus free writers so the list stays readable
+ const free=G.talent.filter(t=>t.kind==='writer'&&t.net==='free').sort((a,b)=>b.skill-a.skill);
+ if(free.length>30){const drop=new Set(free.slice(30).map(t=>t.id));G.talent=G.talent.filter(t=>!drop.has(t.id))}
 }
 function newYear(){resetTalkYear();
  annualEmp();audAwards();if(typeof G.player.age==='number')G.player.age++;
@@ -465,6 +474,7 @@ function advanceWeek(){
  tickShows(res);
  tickPlan();
  tickTalk();
+ if(G.t%4===0)ensureWriters();
  tickRivals(res);
  tickCalendar(res);
  tickRandom(res);

@@ -1,5 +1,5 @@
 // ================= ACTIONS =================
-function migrate(){if(!G)return;if(!G.me)initMe();if(!G.emp)initEmp();G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
+function migrate(){if(!G)return;ensureWriters();if(!G.me)initMe();if(!G.emp)initEmp();G.opts=G.opts||{diff:'normal',autoMemo:false};for(const k in DP)if(!(k in G.dp))G.dp[k]=null;for(const r of G.rivals)for(const k in DP_RIVAL)if(r.dp[k]==null)r.dp[k]=rnd(...DP_RIVAL[k]);G.flags=G.flags||{};
  const onDP=new Set(Object.values(G.dp)),onPT=new Set(G.sched.flat());for(const s of G.shows)if(s.status==='air'&&!onDP.has(s.id)&&!onPT.has(s.id))s.status='ready';
  for(const s of G.shows){if(s.status!=='ready'||!(s.kind==='talk'||s.kind==='news')||!FMT[s.fmt]?.dp||!s.hosts?.length)continue;const k=Object.keys(DP).find(k=>DP[k].slot===FMT[s.fmt].dp&&!G.dp[k]);if(k){G.dp[k]=s.id;s.status='air';mail('Head of Programming',`"${s.title}" is back on the air`,`We added new weekday slots, so "${s.title}" now airs at ${DP[k].time} again.`)}}}
 function save(){try{localStorage.setItem('ptu-save-v1',JSON.stringify(G))}catch(e){}}
